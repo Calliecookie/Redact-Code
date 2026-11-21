@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
@@ -223,6 +225,24 @@ fun Etiqueta(texto: String, modifier: Modifier = Modifier, color: Color = LocalC
             .then(if (alPulsar != null) Modifier.clickable(onClick = alPulsar) else Modifier)
             .padding(horizontal = 10.dp, vertical = 6.dp)
     )
+}
+
+@Composable
+fun ChipAccion(texto: String, alPulsar: () -> Unit, modifier: Modifier = Modifier, habilitado: Boolean = true, activo: Boolean = false, color: Color = LocalTokens.current.texto) {
+    val t = LocalTokens.current
+    val forma = RoundedCornerShape(8.dp)
+    androidx.compose.foundation.layout.Box(
+        modifier
+            .heightIn(min = 40.dp)
+            .widthIn(min = 40.dp)
+            .clip(forma)
+            .background(if (activo) t.acento else t.superficieAlta)
+            .clickable(enabled = habilitado, role = androidx.compose.ui.semantics.Role.Button, onClick = alPulsar)
+            .padding(horizontal = 12.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(texto, style = MaterialTheme.typography.labelLarge, maxLines = 1, color = when { !habilitado -> t.textoDeshabilitado; activo -> t.textoSobreAcento; else -> color })
+    }
 }
 
 @Composable

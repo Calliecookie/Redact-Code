@@ -78,7 +78,7 @@ private fun SalidaLineas(lineas: List<LineaTerminal>, tamano: Int, modifier: Mod
 }
 
 @Composable
-private fun EntradaComando(
+internal fun EntradaComando(
     prefijo: String,
     habilitado: Boolean,
     tamano: Int,

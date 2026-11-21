@@ -81,6 +81,8 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import pe.redactcode.aplicacion.nucleo.diseno.BotonSecundario
 import pe.redactcode.aplicacion.BuildConfig
 import pe.redactcode.aplicacion.datos.GestorCopiasSeguridad
 import pe.redactcode.aplicacion.datos.RepositorioExtensiones
@@ -155,8 +157,19 @@ class AjustesViewModel @Inject constructor(
     private val baseDatos: BaseDatosRedactCode,
     private val archivos: GestorArchivos,
     private val servicio: ServicioCodigo,
-    val extensiones: RepositorioExtensiones
+    val extensiones: RepositorioExtensiones,
+    private val puenteTerminal: pe.redactcode.aplicacion.funcionalidades.terminal.ServicioPuenteTerminal
 ) : ViewModel() {
+    val registroComandos = MutableStateFlow<List<pe.redactcode.nucleo.terminal.EntradaRegistro>>(emptyList())
+
+    fun cargarRegistro() {
+        viewModelScope.launch { registroComandos.value = withContext(kotlinx.coroutines.Dispatchers.IO) { puenteTerminal.registro.leer(40) } }
+    }
+
+    fun borrarRegistro() {
+        viewModelScope.launch { withContext(kotlinx.coroutines.Dispatchers.IO) { puenteTerminal.registro.borrar() }; registroComandos.value = emptyList() }
+    }
+
     val preferencias: StateFlow<PreferenciasUsuario> = repositorio.preferencias.stateIn(viewModelScope, SharingStarted.Eagerly, PreferenciasUsuario())
     val perfil: StateFlow<PerfilEntidad?> = perfiles.perfil.stateIn(viewModelScope, SharingStarted.Eagerly, null)
     val mensaje = MutableStateFlow<String?>(null)
@@ -439,6 +452,20 @@ private fun ContenidoSeccion(seccion: SeccionAjustes, p: PreferenciasUsuario, vm
                 FilaInterruptor("Crear archivos", null, p.agenteCrear, { v -> vm.cambiar { agenteCrear(v) } })
                 FilaInterruptor("Modificar archivos", null, p.agenteModificar, { v -> vm.cambiar { agenteModificar(v) } })
                 FilaInterruptor("Eliminar archivos", "Desactivado por seguridad", p.agenteEliminar, { v -> vm.cambiar { agenteEliminar(v) } })
+                FilaInterruptor("Proponer comandos de terminal", "Cada comando pide tu aprobación; los destructivos se bloquean", p.agenteEjecutarComandos, { v -> vm.cambiar { agenteEjecutarComandos(v) } })
+                TituloSeccion("Registro de comandos", Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
+                Texto("Comandos ejecutados desde el agente o la terminal asistida, con los secretos censurados. Se guarda solo en este teléfono.")
+                val registro by vm.registroComandos.collectAsStateWithLifecycle()
+                LaunchedEffect(Unit) { vm.cargarRegistro() }
+                Row(Modifier.padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    BotonSecundario("Actualizar", vm::cargarRegistro)
+                    BotonSecundario("Borrar registro", vm::borrarRegistro, habilitado = registro.isNotEmpty())
+                }
+                if (registro.isEmpty()) Texto("Sin comandos registrados.")
+                registro.forEach { r ->
+                    val fecha = remember(r.fecha) { java.text.SimpleDateFormat("dd/MM HH:mm", java.util.Locale.getDefault()).format(java.util.Date(r.fecha)) }
+                    FilaAjuste("$ ${r.comando}", "$fecha · ${r.origen} · riesgo ${r.riesgo.lowercase()} · código ${r.codigo}" + if (r.salida.isNotBlank()) "\n${r.salida.take(300)}" else "")
+                }
                 Deslizador("Máximo de archivos de contexto", "${p.agenteMaxArchivos}", p.agenteMaxArchivos.toFloat(), 1f..100f, 98) { vm.cambiar { agenteMaxArchivos(it.toInt()) } }
                 TituloSeccion("Google Antigravity", Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
                 Texto("Redact Code no intercambia datos con Antigravity. Este acceso abre en el navegador del teléfono el panel de control remoto de Antigravity, donde ves y diriges los agentes que corren en tu PC. Requisitos: en la PC, activa el control remoto (en la app: Ajustes › App; en la CLI: /remote-control o agy --remote-control) y en el teléfono inicia sesión con la misma cuenta de Google. La PC debe estar encendida.")

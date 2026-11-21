@@ -62,6 +62,9 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.launch
 import pe.redactcode.aplicacion.R
+import pe.redactcode.aplicacion.nucleo.diseno.EntradaMarca
+import pe.redactcode.aplicacion.nucleo.diseno.LocalAnimacionesActivas
+import pe.redactcode.aplicacion.nucleo.diseno.entradaSuave
 import pe.redactcode.aplicacion.datos.RepositorioPerfil
 import pe.redactcode.aplicacion.nucleo.diseno.BotonPrincipal
 import pe.redactcode.aplicacion.nucleo.diseno.BotonSecundario
@@ -136,16 +139,17 @@ fun PantallaBienvenida(alTerminar: () -> Unit, vm: BienvenidaViewModel = hiltVie
 
 @Composable
 private fun Presentacion(d: Diapositiva, indice: Int, total: Int, alSiguiente: () -> Unit, alOmitir: () -> Unit) {
+    val animarMarca = EntradaMarca.debeAnimarEntrada(true, LocalAnimacionesActivas.current, android.animation.ValueAnimator.areAnimatorsEnabled())
     Column(Modifier.fillMaxSize().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
             TextButton(onClick = alOmitir) { Text("Omitir", color = LocalColoresExtendidos.current.textoTenue) }
         }
         Spacer(Modifier.weight(1f))
         if (indice == 0) {
-            Image(painterResource(R.drawable.logo_redact), contentDescription = "Logo de Redact Code", modifier = Modifier.size(132.dp))
+            Image(painterResource(R.drawable.logo_redact_baldosa), contentDescription = "Logo de Redact Code", modifier = Modifier.size(132.dp).entradaSuave(animarMarca, duracionMs = 320, desplazamiento = 0.dp, escalaInicial = 0.94f, clave = "bienvenida_logo"))
             Spacer(Modifier.height(20.dp))
-            Text("Redact Code", style = MaterialTheme.typography.headlineLarge)
-            Text("Programa, aprende y crea desde cualquier lugar.", style = MaterialTheme.typography.bodyMedium, color = LocalColoresExtendidos.current.textoTenue)
+            Text("Redact Code", style = MaterialTheme.typography.headlineLarge, modifier = Modifier.entradaSuave(animarMarca, retardoMs = 80, duracionMs = 240, desplazamiento = 6.dp, clave = "bienvenida_titulo"))
+            Text("Programa, aprende y crea desde cualquier lugar.", style = MaterialTheme.typography.bodyMedium, color = LocalColoresExtendidos.current.textoTenue, modifier = Modifier.entradaSuave(animarMarca, retardoMs = 160, duracionMs = 240, desplazamiento = 6.dp, clave = "bienvenida_lema"))
             Spacer(Modifier.height(40.dp))
         }
         Box(Modifier.size(56.dp).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh), contentAlignment = Alignment.Center) {
@@ -264,7 +268,7 @@ fun PantallaBloqueo(usarBiometria: Boolean, alDesbloquear: () -> Unit, vm: Bloqu
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Image(painterResource(R.drawable.logo_redact), contentDescription = "Logo de Redact Code", modifier = Modifier.size(88.dp))
+        Image(painterResource(R.drawable.logo_redact_baldosa), contentDescription = "Logo de Redact Code", modifier = Modifier.size(88.dp))
         Spacer(Modifier.height(24.dp))
         Text("Ingresa tu PIN", style = MaterialTheme.typography.titleLarge)
         Spacer(Modifier.height(16.dp))

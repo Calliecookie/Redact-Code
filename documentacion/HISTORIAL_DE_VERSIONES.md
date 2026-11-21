@@ -17,6 +17,14 @@
 
 ## Versiones
 
+### v2.5 - Terminal profesional, entornos de ejecucion e identidad visual
+
+- **Rama:** `v2.5` (creada desde `v2`) · **Etiqueta:** `v2.5` (pendiente) · **versionName:** `2.5` · **versionCode:** 3
+- **Estado:** implementada y verificada en JVM, Robolectric y CPython de escritorio; **sin probar en dispositivo**; **no integrada en `main`** ni publicada.
+- **Principales cambios:** terminal con PTY real (Termux `terminal-emulator` y `terminal-view` 0.118.1, Apache-2.0) con sesiones, división en dos paneles, teclas extra y paleta ANSI contrastada, con respaldo no interactivo; puente de comandos `python`, `node`, `git`, `pip`, `npm`, `redact`; `git` local y remoto (clone, pull, push) sobre el control de versiones y el sincronizador de GitHub existentes; `pip install` de paquetes Python puros y `npm install` desde el registro (sin scripts); pestaña Depuración con ejecución interactiva (`input()`), depurador de Python con puntos de interrupción, pasos, pila, variables y evaluación; comandos propuestos por el agente con clasificación de riesgo, aprobación explícita, censura de secretos y registro visible en Ajustes; logotipo derivado del original (baldosa, ícono adaptativo, capa monocromática, pantalla de inicio) con arranque coherente con el tema y animación de entrada.
+- **No implementado:** `input()` a través del PTY (la entrada interactiva usa la pestaña Depuración), icono de punto de interrupción en el margen del editor, depuración de JavaScript y del WebView, ejecución de Node.js.
+- **Verificación y limitaciones:** `RESULTADOS_DE_PRUEBAS.md` (sección V2.5) y `LIMITACIONES_CONOCIDAS.md` (sección 14).
+
 ### v2.0 - Renovacion integral del IDE
 
 - **Rama:** `v2` · **Etiqueta:** `v2.0` · **versionName:** `2.0` · **versionCode:** 2

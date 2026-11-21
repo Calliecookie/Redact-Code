@@ -152,6 +152,7 @@ fun PantallaEspacio(
     busqueda: BusquedaEspacioViewModel = hiltViewModel(),
     control: ControlCodigoViewModel = hiltViewModel(),
     terminal: TerminalViewModel = hiltViewModel(),
+    depurador: pe.redactcode.aplicacion.funcionalidades.depuracion.DepuradorViewModel = hiltViewModel(),
     agente: AgenteViewModel = hiltViewModel(),
     extVm: ExtensionesViewModel = hiltViewModel()
 ) {
@@ -288,6 +289,11 @@ fun PantallaEspacio(
         ComandoIde("panel_problemas", "Mostrar problemas", "Ver", enMenu = true) { vm.abrirPanel(PanelEditor.PROBLEMAS) },
         ComandoIde("panel_salida", "Mostrar salida", "Ver") { vm.abrirPanel(PanelEditor.EJECUCION) },
         ComandoIde("panel_terminal", "Mostrar terminal", "Ver") { vm.abrirPanel(PanelEditor.TERMINAL) },
+        ComandoIde("panel_depuracion", "Mostrar depuración de Python", "Ver") { vm.abrirPanel(PanelEditor.DEPURACION) },
+        ComandoIde("alternar_punto", "Alternar punto de interrupción en la línea del cursor", "Herramientas", habilitado = pestana != null) {
+            val ruta = estado.activa
+            if (ruta != null) { depurador.alternarPunto(ruta, (controlador.editorActivo?.cursor?.leftLine ?: 0) + 1); vm.abrirPanel(PanelEditor.DEPURACION) }
+        },
         ComandoIde("panel_consola", "Mostrar consola JavaScript/Python", "Ver") { vm.abrirPanel(PanelEditor.CONSOLA) },
         ComandoIde("alternar_panel", "Alternar panel inferior", "Ver") { if (estado.panel == PanelEditor.NINGUNO) vm.abrirPanel(PanelEditor.PROBLEMAS) else vm.cerrarPanel() },
         ComandoIde("revisar", "Revisar calidad del código", "Herramientas", enMenu = true, habilitado = pestana != null) { vm.revisar() },
@@ -352,7 +358,7 @@ fun PantallaEspacio(
                             }
                             if (hayPanel) {
                                 PanelInferiorEspacio(
-                                    estado, vm, terminal, controlador, panelMaximizado, { panelMaximizado = !panelMaximizado },
+                                    estado, vm, terminal, depurador, controlador, panelMaximizado, { panelMaximizado = !panelMaximizado },
                                     { fraccionPanel = if (fraccionPanel < 0.5f) 0.6f else 0.3f }, alAbrirMentor,
                                     if (panelMaximizado) Modifier.weight(1f) else Modifier.height(altoPanel).animateContentSizeSi(anim)
                                 )
@@ -640,12 +646,12 @@ private fun BarraEstadoEspacio(estado: EstadoEditor, ancha: Boolean, alPulsarPro
 
 @Composable
 private fun PanelInferiorEspacio(
-    estado: EstadoEditor, vm: EditorViewModel, terminal: TerminalViewModel, controlador: ControladorEditores,
+    estado: EstadoEditor, vm: EditorViewModel, terminal: TerminalViewModel, depurador: pe.redactcode.aplicacion.funcionalidades.depuracion.DepuradorViewModel, controlador: ControladorEditores,
     maximizado: Boolean, alMaximizar: () -> Unit, alAjustarAltura: () -> Unit, alAbrirMentor: () -> Unit, modifier: Modifier
 ) {
     val t = LocalTokens.current
     val errores = estado.diagnosticosActivos.size
-    val pestanasPanel = listOf(PanelEditor.PROBLEMAS, PanelEditor.EJECUCION, PanelEditor.TERMINAL, PanelEditor.CONSOLA, PanelEditor.REVISION, PanelEditor.VISTA_PREVIA)
+    val pestanasPanel = listOf(PanelEditor.PROBLEMAS, PanelEditor.EJECUCION, PanelEditor.TERMINAL, PanelEditor.DEPURACION, PanelEditor.CONSOLA, PanelEditor.REVISION, PanelEditor.VISTA_PREVIA)
     Column(modifier.fillMaxWidth().background(t.panelInferior)) {
         HorizontalDivider(color = t.borde)
         Row(Modifier.fillMaxWidth().height(LocalDimensiones.current.alturaFila), verticalAlignment = Alignment.CenterVertically) {
@@ -685,7 +691,13 @@ private fun PanelInferiorEspacio(
                     modifier = Modifier.fillMaxSize()
                 )
                 PanelEditor.EJECUCION -> PanelEjecucion(estado.resultado, estado.ejecutando, estado.entradaPrograma, estado.pestanaActiva?.lenguaje == Lenguaje.PYTHON, vm::cambiarEntrada, irA, Modifier.fillMaxSize())
-                PanelEditor.TERMINAL -> PanelTerminal(terminal)
+                PanelEditor.TERMINAL -> pe.redactcode.aplicacion.funcionalidades.terminal.PanelTerminalProfesional(terminal)
+                PanelEditor.DEPURACION -> pe.redactcode.aplicacion.funcionalidades.depuracion.PanelDepuracion(
+                    depurador, estado.activa, estado.pestanaActiva?.lenguaje,
+                    textoActivo = { estado.pestanaActiva?.textoActual.orEmpty() },
+                    lineaCursor = { (controlador.editorActivo?.cursor?.leftLine ?: 0) + 1 },
+                    alIrALinea = irA
+                )
                 PanelEditor.CONSOLA -> PanelConsola(terminal)
                 PanelEditor.REVISION -> PanelRevision(estado.revision, estado.revisando, irA, Modifier.fillMaxSize())
                 PanelEditor.VISTA_PREVIA -> {

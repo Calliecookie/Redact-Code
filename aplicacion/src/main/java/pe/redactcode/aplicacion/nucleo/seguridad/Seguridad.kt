@@ -100,6 +100,8 @@ class AlmacenCredenciales @Inject constructor(
         const val CLAVE_COMPATIBLE = "clave_proveedor_compatible"
         const val HASH_PIN = "hash_pin"
         const val SAL_PIN = "sal_pin"
+        const val INTENTOS_PIN = "intentos_pin"
+        const val BLOQUEO_PIN = "bloqueo_pin"
     }
 }
 
@@ -123,23 +125,46 @@ class GestorPin @Inject constructor(private val almacen: AlmacenCredenciales) {
     suspend fun eliminar() {
         almacen.eliminar(AlmacenCredenciales.HASH_PIN)
         almacen.eliminar(AlmacenCredenciales.SAL_PIN)
+        almacen.eliminar(AlmacenCredenciales.INTENTOS_PIN)
+        almacen.eliminar(AlmacenCredenciales.BLOQUEO_PIN)
+        intentosFallidos = 0
+        bloqueadoHasta = 0L
     }
 
     fun segundosBloqueo(): Long = ((bloqueadoHasta - System.currentTimeMillis()) / 1000).coerceAtLeast(0)
 
+    private var estadoCargado = false
+
+    private suspend fun cargarEstado() {
+        if (estadoCargado) return
+        intentosFallidos = almacen.leer(AlmacenCredenciales.INTENTOS_PIN)?.toIntOrNull() ?: 0
+        bloqueadoHasta = almacen.leer(AlmacenCredenciales.BLOQUEO_PIN)?.toLongOrNull() ?: 0L
+        val maximo = System.currentTimeMillis() + 30_000L * (intentosFallidos - 4).coerceAtLeast(0)
+        if (bloqueadoHasta > maximo) bloqueadoHasta = maximo
+        estadoCargado = true
+    }
+
+    private suspend fun guardarEstado() {
+        almacen.guardar(AlmacenCredenciales.INTENTOS_PIN, intentosFallidos.toString())
+        almacen.guardar(AlmacenCredenciales.BLOQUEO_PIN, bloqueadoHasta.toString())
+    }
+
     suspend fun verificar(pin: String): Boolean {
+        cargarEstado()
         if (segundosBloqueo() > 0) return false
         val sal = almacen.leer(AlmacenCredenciales.SAL_PIN)?.let { Base64.decode(it, Base64.NO_WRAP) } ?: return false
         val esperado = almacen.leer(AlmacenCredenciales.HASH_PIN)?.let { Base64.decode(it, Base64.NO_WRAP) } ?: return false
         val correcto = MessageDigest.isEqual(esperado, derivar(pin, sal))
         if (correcto) {
             intentosFallidos = 0
+            bloqueadoHasta = 0L
         } else {
             intentosFallidos++
             if (intentosFallidos >= 5) {
                 bloqueadoHasta = System.currentTimeMillis() + 30_000L * (intentosFallidos - 4)
             }
         }
+        guardarEstado()
         return correcto
     }
 

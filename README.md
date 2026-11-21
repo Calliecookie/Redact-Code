@@ -1,8 +1,8 @@
-# Redact Code v2.0 - Renovacion integral del IDE
+# Redact Code v2.5 - Terminal profesional, entornos de ejecucion e identidad visual
 
 Programa, aprende y crea desde cualquier lugar.
 
-Proyecto Android Studio (Kotlin + Jetpack Compose). La interfaz de V2.0 está compilada y probada en la JVM; las pruebas en dispositivo están pendientes (ver `documentacion/RESULTADOS_DE_PRUEBAS.md`). Ábrelo con **File › Open** seleccionando esta carpeta, conecta tu celular por USB y pulsa **Run**.
+Proyecto Android Studio (Kotlin + Jetpack Compose). La versión 2.5 (rama `v2.5`, en desarrollo y completa solo en parte; ver `documentacion/HISTORIAL_DE_VERSIONES.md`) está compilada y probada en la JVM; las pruebas en dispositivo están pendientes (ver `documentacion/RESULTADOS_DE_PRUEBAS.md`). Ábrelo con **File › Open** seleccionando esta carpeta, conecta tu celular por USB y pulsa **Run**.
 
 ## Documentación
 
@@ -13,9 +13,5 @@ Proyecto Android Studio (Kotlin + Jetpack Compose). La interfaz de V2.0 está co
 - [Resultados de pruebas](documentacion/RESULTADOS_DE_PRUEBAS.md)
 - [Limitaciones conocidas](documentacion/LIMITACIONES_CONOCIDAS.md)
 - [Historial de versiones](documentacion/HISTORIAL_DE_VERSIONES.md)
-
-## Licencia
-
-Copyright (c) 2026 Calliecookie. Todos los derechos reservados. Ver [LICENSE](LICENSE).
-
-Los componentes de terceros conservan sus propias licencias: ver [NOTICE](NOTICE).
+- [Plan de evolución V2.0 (previo a la implementación)](documentacion/PLAN_EVOLUCION_V2.md)
+- [Plan técnico V2.5](documentacion/PLAN_V2_5.md)

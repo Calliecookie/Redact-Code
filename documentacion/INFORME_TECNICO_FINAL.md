@@ -6,7 +6,7 @@ Las secciones 1 a 12 documentan V1.0. Las secciones 13 a 17 documentan V2.0. El 
 
 Redact Code V1.0 es un proyecto Android Studio completo, editable y compilable, escrito en Kotlin con Jetpack Compose, que integra un editor de código especializado, validación real de cinco lenguajes con explicaciones en español, ejecución local de Python y JavaScript, vista previa web, mentor de programación adaptativo con proveedor de IA opcional, retos con evaluación automática, proyectos guiados, perfil de aprendizaje, biblioteca de fragmentos con repetición espaciada SM-2, integración con GitHub, seguridad local y copias de seguridad.
 
-**Estado verificado**: el proyecto compila, el código Kotlin de ambos módulos no presenta errores, el empaquetado intermedio (manifiesto, recursos, dex con desugaring, assets de Python y librerías nativas) se completa, y las pruebas automatizadas en la JVM pasan (detalle en `RESULTADOS_DE_PRUEBAS.md`). **La v1.0 no se ejecutó en un dispositivo** (ver `LIMITACIONES_CONOCIDAS.md`).
+**Estado verificado**: el proyecto compila, el código Kotlin de ambos módulos no presenta errores, el empaquetado intermedio (manifiesto, recursos, dex con desugaring, assets de Python y librerías nativas) se completa, y las pruebas automatizadas en la JVM pasan (detalle en `RESULTADOS_DE_PRUEBAS.md`). **No se ejecutó en un dispositivo** porque la entrega prohíbe generar APK/AAB (ver `LIMITACIONES_CONOCIDAS.md`).
 
 ## 2. Tecnologías
 
@@ -160,7 +160,7 @@ Conclusión: no hay integración de datos; se implementó un acceso al panel web
 
 Viabilidad: una integración programática directa no es viable sin API documentada. La vía del panel web sí lo es: según la [documentación oficial](https://antigravity.google/docs/remote-control/) y [guías de terceros](https://agentsroom.dev/blog/antigravity-remote-control-from-your-phone), el panel se abre en cualquier navegador, incluido el del teléfono, con la misma cuenta de Google que la PC, y puede instalarse como aplicación web para recibir notificaciones.
 
-**Prueba de la vía del panel web**: se implementó un acceso validado que abre el panel en el navegador del teléfono (sección 12.6 de `LIMITACIONES_CONOCIDAS.md`). No se pudo abrir el panel real ni leer la documentación directamente; la prueba de extremo a extremo requiere tu PC con el control remoto activo y tu cuenta de Google.
+**Prueba de la vía del panel web**: se implementó un acceso validado que abre el panel en el navegador del teléfono (sección 12.6 de `LIMITACIONES_CONOCIDAS.md`). El dominio de Antigravity no es accesible desde el entorno de desarrollo, por lo que no se pudo abrir el panel real ni leer la documentación directamente; la prueba de extremo a extremo requiere tu PC con el control remoto activo y tu cuenta de Google.
 
 ### 14.2 Extensiones de VS Code
 
