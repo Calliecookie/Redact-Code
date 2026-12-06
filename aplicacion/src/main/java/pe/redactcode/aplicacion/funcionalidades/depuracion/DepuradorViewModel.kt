@@ -16,7 +16,7 @@ import kotlinx.coroutines.launch
 import pe.redactcode.aplicacion.datos.RepositorioProyectos
 import pe.redactcode.aplicacion.datos.ServicioCodigo
 import pe.redactcode.aplicacion.funcionalidades.espacio.ViewModelProyecto
-import pe.redactcode.aplicacion.nucleo.preferencias.RepositorioPreferencias
+import pe.redactcode.aplicacion.base.preferencias.RepositorioPreferencias
 import pe.redactcode.nucleo.depuracion.EstadoDepuracion
 import pe.redactcode.nucleo.depuracion.EventoSesion
 import pe.redactcode.nucleo.depuracion.FaseSesion
@@ -45,11 +45,6 @@ class DepuradorViewModel @Inject constructor(
 
     fun alternarPunto(ruta: String, linea: Int) {
         puntosInternos.alternar(ruta, linea)
-        _puntos.value = puntosInternos.todos()
-    }
-
-    fun quitarPuntos(ruta: String) {
-        puntosInternos.limpiar(ruta)
         _puntos.value = puntosInternos.todos()
     }
 

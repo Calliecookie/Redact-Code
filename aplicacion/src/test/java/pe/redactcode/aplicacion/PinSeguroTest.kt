@@ -6,7 +6,11 @@ import android.util.Base64
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isEnabled
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -25,7 +29,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import pe.redactcode.aplicacion.datos.GestorCopiasSeguridad
-import pe.redactcode.aplicacion.datos.ProveedorAnthropic
 import pe.redactcode.aplicacion.datos.RepositorioActividad
 import pe.redactcode.aplicacion.datos.RepositorioExtensiones
 import pe.redactcode.aplicacion.datos.RepositorioFragmentos
@@ -33,22 +36,23 @@ import pe.redactcode.aplicacion.datos.RepositorioGitHub
 import pe.redactcode.aplicacion.datos.RepositorioPerfil
 import pe.redactcode.aplicacion.datos.RepositorioProyectos
 import pe.redactcode.aplicacion.datos.ServicioCodigo
+import pe.redactcode.aplicacion.datos.asistente.ProveedorAsistenteAnthropic
 import pe.redactcode.aplicacion.funcionalidades.ajustes.AjustesViewModel
 import pe.redactcode.aplicacion.funcionalidades.ajustes.PantallaAjustes
-import pe.redactcode.aplicacion.funcionalidades.bienvenida.BloqueoViewModel
-import pe.redactcode.aplicacion.funcionalidades.bienvenida.PantallaBloqueo
+import pe.redactcode.aplicacion.navegacion.acceso.BloqueoViewModel
+import pe.redactcode.aplicacion.navegacion.acceso.PantallaBloqueo
 import pe.redactcode.aplicacion.funcionalidades.terminal.ServicioPuenteTerminal
-import pe.redactcode.aplicacion.nucleo.archivos.GestorArchivos
-import pe.redactcode.aplicacion.nucleo.base_datos.BaseDatosRedactCode
-import pe.redactcode.aplicacion.nucleo.diseno.TemaRedactCode
-import pe.redactcode.aplicacion.nucleo.ejecucion.MotorJavaScriptCompuesto
-import pe.redactcode.aplicacion.nucleo.ejecucion.MotorJavaScriptSandbox
-import pe.redactcode.aplicacion.nucleo.ejecucion.PuentePython
-import pe.redactcode.aplicacion.nucleo.preferencias.RepositorioPreferencias
-import pe.redactcode.aplicacion.nucleo.seguridad.AlmacenCredenciales
-import pe.redactcode.aplicacion.nucleo.seguridad.AutenticadorBiometrico
-import pe.redactcode.aplicacion.nucleo.seguridad.CifradorKeystore
-import pe.redactcode.aplicacion.nucleo.seguridad.GestorPin
+import pe.redactcode.aplicacion.base.archivos.GestorArchivos
+import pe.redactcode.aplicacion.base.base_datos.BaseDatosRedactCode
+import pe.redactcode.aplicacion.base.diseno.TemaRedact
+import pe.redactcode.aplicacion.base.ejecucion.MotorJavaScriptCompuesto
+import pe.redactcode.aplicacion.base.ejecucion.MotorJavaScriptSandbox
+import pe.redactcode.aplicacion.base.ejecucion.PuentePython
+import pe.redactcode.aplicacion.base.preferencias.RepositorioPreferencias
+import pe.redactcode.aplicacion.base.seguridad.AlmacenCredenciales
+import pe.redactcode.aplicacion.base.seguridad.AutenticadorBiometrico
+import pe.redactcode.aplicacion.base.seguridad.CifradorKeystore
+import pe.redactcode.aplicacion.base.seguridad.GestorPin
 import pe.redactcode.nucleo.github.ClienteGitHub
 import pe.redactcode.nucleo.javascript.MotorRhino
 import pe.redactcode.nucleo.javascript.ServicioJavaScript
@@ -117,7 +121,7 @@ class PinSeguroTest {
         val fragmentos = RepositorioFragmentos(bd.fragmentoDao(), actividad)
         val perfiles = RepositorioPerfil(bd.perfilDao())
         val copias = GestorCopiasSeguridad(contexto, bd.proyectoDao(), bd.fragmentoDao(), archivos, proyectos, fragmentos)
-        val servicio = ServicioCodigo(PuentePython(contexto), ServicioJavaScript(motor, motor), ProveedorAnthropic(almacen, preferencias))
+        val servicio = ServicioCodigo(PuentePython(contexto), ServicioJavaScript(motor, motor), ProveedorAsistenteAnthropic(almacen, preferencias))
         val extensiones = RepositorioExtensiones(contexto, preferencias)
         val clienteGitHub = ClienteGitHub({ null })
         val repoGitHub = RepositorioGitHub(clienteGitHub, almacen, proyectos)
@@ -193,19 +197,25 @@ class PinSeguroTest {
         var desbloqueado = false
 
         compose.setContent {
-            TemaRedactCode {
+            TemaRedact(oscuro = true, animaciones = false) {
                 PantallaBloqueo(usarBiometria = false, alDesbloquear = { desbloqueado = true }, vm = vm)
             }
         }
-        compose.waitForIdle()
-        compose.onNodeWithText("Demasiados intentos. Espera 30 s.").assertIsDisplayed()
-        compose.onNodeWithText("PIN").performTextInput("1357")
-        compose.onNodeWithText("Desbloquear").assertIsNotEnabled()
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("Demasiados intentos. Espera 30 s.").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("Demasiados intentos. Espera 30 s.").performScrollTo().assertIsDisplayed()
+        listOf("1", "3", "5", "7").forEach { digito ->
+            compose.onNodeWithText(digito).performClick()
+        }
+        compose.onNodeWithText("Desbloquear").performScrollTo().assertIsNotEnabled()
 
         ahora += 31_000L
         compose.mainClock.advanceTimeBy(1_500L)
-        compose.waitForIdle()
-        compose.onNodeWithText("Desbloquear").assertIsEnabled().performClick()
+        compose.waitUntil(5_000) {
+            compose.onAllNodes(hasText("Desbloquear") and isEnabled()).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("Desbloquear").performScrollTo().assertIsEnabled().performClick()
         compose.waitUntil(5_000) { desbloqueado }
         assertTrue(desbloqueado)
     }
@@ -220,7 +230,7 @@ class PinSeguroTest {
         val vm = crearAjustesViewModel(gestorPin)
 
         compose.setContent {
-            TemaRedactCode {
+            TemaRedact(oscuro = true, animaciones = false) {
                 PantallaAjustes(alAbrirGitHub = {}, alReiniciar = {}, vm = vm)
             }
         }
@@ -238,7 +248,7 @@ class PinSeguroTest {
 
         compose.onNodeWithText("Bloqueo con PIN").performClick()
         compose.waitForIdle()
-        compose.onNodeWithText("PIN actual").performTextInput("0000")
+        compose.onNodeWithContentDescription("PIN actual").performTextInput("0000")
         compose.onNodeWithText("Desactivar").performClick()
         compose.waitUntil(5_000) {
             compose.onAllNodes(androidx.compose.ui.test.hasText("PIN incorrecto")).fetchSemanticsNodes().isNotEmpty()
@@ -247,7 +257,7 @@ class PinSeguroTest {
         assertTrue(runBlocking { preferencias.actuales().bloqueoPin })
         assertTrue(gestorPin.tienePin)
 
-        compose.onNodeWithText("PIN actual").performTextInput("4321")
+        compose.onNodeWithContentDescription("PIN actual").performTextInput("4321")
         compose.onNodeWithText("Desactivar").performClick()
         compose.waitUntil(5_000) {
             compose.onAllNodes(androidx.compose.ui.test.hasText("Desactivar PIN")).fetchSemanticsNodes().isEmpty()
@@ -293,7 +303,7 @@ class PinSeguroTest {
         val vm = crearAjustesViewModel(gestorPin)
 
         compose.setContent {
-            TemaRedactCode {
+            TemaRedact(oscuro = true, animaciones = false) {
                 PantallaAjustes(alAbrirGitHub = {}, alReiniciar = {}, vm = vm)
             }
         }
@@ -303,9 +313,9 @@ class PinSeguroTest {
         compose.onNodeWithText("Bloqueo con PIN").performClick()
         compose.waitForIdle()
 
-        assertTrue(compose.onAllNodes(androidx.compose.ui.test.hasText("PIN actual")).fetchSemanticsNodes().isEmpty())
-        compose.onNodeWithText("PIN (4 a 8 dígitos)").performTextInput("1234")
-        compose.onNodeWithText("Confirmar PIN").performTextInput("1234")
+        assertTrue(compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("PIN actual")).fetchSemanticsNodes().isEmpty())
+        compose.onNodeWithContentDescription("PIN (4 a 8 dígitos)").performTextInput("1234")
+        compose.onNodeWithContentDescription("Confirmar PIN").performTextInput("1234")
         compose.onNodeWithText("Guardar").assertIsEnabled().performClick()
         compose.waitUntil(5_000) {
             compose.onAllNodes(androidx.compose.ui.test.hasText("Establecer PIN")).fetchSemanticsNodes().isEmpty()
@@ -319,12 +329,12 @@ class PinSeguroTest {
             androidx.compose.ui.test.hasText("Cambiar PIN") and
                 androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.isDialog())
         ).assertIsDisplayed()
-        compose.onNodeWithText("PIN actual").assertIsDisplayed()
-        compose.onNodeWithText("PIN (4 a 8 dígitos)").performTextInput("5678")
-        compose.onNodeWithText("Confirmar PIN").performTextInput("5678")
+        compose.onNodeWithContentDescription("PIN actual").assertIsDisplayed()
+        compose.onNodeWithContentDescription("PIN (4 a 8 dígitos)").performTextInput("5678")
+        compose.onNodeWithContentDescription("Confirmar PIN").performTextInput("5678")
         compose.onNodeWithText("Guardar").assertIsNotEnabled()
 
-        compose.onNodeWithText("PIN actual").performTextInput("0000")
+        compose.onNodeWithContentDescription("PIN actual").performTextInput("0000")
         compose.onNodeWithText("Guardar").assertIsEnabled().performClick()
         compose.waitUntil(5_000) {
             compose.onAllNodes(androidx.compose.ui.test.hasText("PIN incorrecto")).fetchSemanticsNodes().isNotEmpty()
@@ -333,7 +343,7 @@ class PinSeguroTest {
         assertTrue(runBlocking { gestorPin.verificar("1234") })
 
         repeat(5) {
-            compose.onNodeWithText("PIN actual").performTextInput("0000")
+            compose.onNodeWithContentDescription("PIN actual").performTextInput("0000")
             compose.onNodeWithText("Guardar").performClick()
             compose.waitUntil(5_000) {
                 compose.onAllNodes(androidx.compose.ui.test.hasText("PIN incorrecto")).fetchSemanticsNodes().isNotEmpty() ||
@@ -341,12 +351,14 @@ class PinSeguroTest {
             }
         }
         compose.onNodeWithText("Demasiados intentos. Espera 30 s.").assertIsDisplayed()
-        compose.onNodeWithText("PIN actual").performTextInput("1234")
+        compose.onNodeWithContentDescription("PIN actual").performTextInput("1234")
         compose.onNodeWithText("Guardar").assertIsNotEnabled()
 
         ahora += 31_000L
         compose.mainClock.advanceTimeBy(1_500L)
-        compose.waitForIdle()
+        compose.waitUntil(5_000) {
+            compose.onAllNodes(hasText("Guardar") and isEnabled()).fetchSemanticsNodes().isNotEmpty()
+        }
         compose.onNodeWithText("Guardar").assertIsEnabled().performClick()
         compose.waitUntil(5_000) {
             compose.onAllNodes(

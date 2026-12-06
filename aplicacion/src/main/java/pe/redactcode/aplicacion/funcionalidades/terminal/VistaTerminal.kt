@@ -14,6 +14,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.viewinterop.AndroidView
@@ -23,14 +24,21 @@ import com.termux.terminal.TerminalSession
 import com.termux.view.TerminalView
 import com.termux.view.TerminalViewClient
 import pe.redactcode.aplicacion.R
-import pe.redactcode.aplicacion.nucleo.diseno.LocalTokens
+import pe.redactcode.aplicacion.base.diseno.Redact
 
 class ModificadoresTeclas {
     var control by mutableStateOf(false)
     var alternativa by mutableStateOf(false)
 }
 
-private data class AjusteVista(val oscuro: Boolean, val fondo: androidx.compose.ui.graphics.Color, val pixeles: Int, val sesion: Int)
+private data class AjusteVista(
+    val oscuro: Boolean,
+    val fondo: Color,
+    val frente: Color,
+    val acento: Color,
+    val pixeles: Int,
+    val sesion: Int
+)
 
 object LimitesFuente {
     const val MINIMO = 10
@@ -92,7 +100,7 @@ fun VistaTerminal(
 ) {
     val contexto = LocalContext.current
     val recursos = LocalResources.current
-    val tokens = LocalTokens.current
+    val colores = Redact.colores
     val tamanoActual by rememberUpdatedState(tamanoSp)
     val cambiar by rememberUpdatedState(alCambiarTamano)
     val referencia = remember { arrayOfNulls<TerminalView>(1) }
@@ -128,10 +136,10 @@ fun VistaTerminal(
             if (nativa != null && v.currentSession !== nativa) v.attachSession(nativa)
             val escala = recursos.displayMetrics.density * recursos.configuration.fontScale
             val pixeles = (tamanoSp * escala).toInt().coerceAtLeast(1)
-            val aplicado = AjusteVista(tokens.esOscuro, tokens.panelInferior, pixeles, sesion.id)
+            val aplicado = AjusteVista(colores.esOscuro, colores.fondo, colores.texto, colores.acento, pixeles, sesion.id)
             if (v.tag != aplicado) {
                 val anterior = v.tag as? AjusteVista
-                TerminalColors.COLOR_SCHEME.updateWith(PaletaAnsi.aPropiedades(PaletaAnsi.crear(tokens)))
+                TerminalColors.COLOR_SCHEME.updateWith(PaletaAnsi.aPropiedades(PaletaAnsi.crear(colores)))
                 nativa?.emulator?.mColors?.reset()
                 if (anterior?.pixeles != pixeles) {
                     v.setTextSize(pixeles)

@@ -67,7 +67,6 @@ class ServicioJavaScript(
     private val json = Json { ignoreUnknownKeys = true }
 
     val nombreMotorEjecucion: String get() = motorEjecucion.nombre
-    val ejecucionAislada: Boolean get() = motorEjecucion.procesoAislado
 
     override suspend fun validar(codigo: String): ResultadoValidacion {
         val inicio = System.nanoTime()

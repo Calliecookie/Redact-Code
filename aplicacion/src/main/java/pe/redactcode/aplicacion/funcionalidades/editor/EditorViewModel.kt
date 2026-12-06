@@ -3,119 +3,87 @@ package pe.redactcode.aplicacion.funcionalidades.editor
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.navigation.toRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import pe.redactcode.aplicacion.base.base_datos.ProyectoEntidad
+import pe.redactcode.aplicacion.base.preferencias.GuardadoAutomatico
+import pe.redactcode.aplicacion.base.preferencias.PreferenciasUsuario
+import pe.redactcode.aplicacion.base.preferencias.RepositorioPreferencias
 import pe.redactcode.aplicacion.datos.RepositorioActividad
 import pe.redactcode.aplicacion.datos.RepositorioAprendizaje
 import pe.redactcode.aplicacion.datos.RepositorioFragmentos
 import pe.redactcode.aplicacion.datos.RepositorioProyectos
 import pe.redactcode.aplicacion.datos.ServicioCodigo
-import pe.redactcode.aplicacion.funcionalidades.mentor.SolicitudMentorCompartida
-import pe.redactcode.aplicacion.nucleo.base_datos.ProyectoEntidad
-import pe.redactcode.aplicacion.nucleo.preferencias.GuardadoAutomatico
-import pe.redactcode.aplicacion.nucleo.preferencias.PreferenciasUsuario
-import pe.redactcode.nucleo.ide.Diferencias
-import pe.redactcode.nucleo.ide.ExtractorSimbolos
+import pe.redactcode.aplicacion.navegacion.Editor
+import pe.redactcode.nucleo.ide.AnalizadorEstructura
 import pe.redactcode.nucleo.ide.Formateador
-import pe.redactcode.nucleo.ide.ResultadoDiferencias
 import pe.redactcode.nucleo.ide.SimboloCodigo
-import pe.redactcode.aplicacion.nucleo.preferencias.RepositorioPreferencias
-import pe.redactcode.nucleo.mentor.CorrectorAutomatico
 import pe.redactcode.nucleo.mentor.PropuestaCorreccion
 import pe.redactcode.nucleo.mentor.TipoSolicitud
 import pe.redactcode.nucleo.modelo.Diagnostico
-import pe.redactcode.nucleo.modelo.EstadoEjecucion
 import pe.redactcode.nucleo.modelo.Lenguaje
-import pe.redactcode.nucleo.modelo.ResultadoEjecucion
-import pe.redactcode.nucleo.revision.InformeRevision
-import pe.redactcode.nucleo.validacion.ClasificadorMensajes
 import javax.inject.Inject
-
-data class Pestana(
-    val ruta: String,
-    val textoGuardado: String,
-    val textoActual: String
-) {
-    val nombre: String get() = ruta.substringAfterLast('/')
-    val lenguaje: Lenguaje get() = Lenguaje.desdeNombreArchivo(nombre)
-    val modificada: Boolean get() = textoGuardado != textoActual
-}
-
-enum class PanelEditor(val titulo: String) {
-    NINGUNO(""), PROBLEMAS("Problemas"), EJECUCION("Salida"), TERMINAL("Terminal"), DEPURACION("Depuración"), CONSOLA("Consola"), REVISION("Revisión"), VISTA_PREVIA("Vista previa")
-}
-
-data class CambioExterno(val ruta: String, val texto: String, val deshacible: Boolean)
-
-data class Comparacion(val izquierda: String, val derecha: String, val resultado: ResultadoDiferencias)
-
-data class LineaConsola(val nivel: String, val mensaje: String, val linea: Int)
-
-data class EstadoEditor(
-    val proyecto: ProyectoEntidad? = null,
-    val pestanas: List<Pestana> = emptyList(),
-    val activa: String? = null,
-    val diagnosticos: Map<String, List<Diagnostico>> = emptyMap(),
-    val validando: Boolean = false,
-    val duracionValidacionMs: Long = 0,
-    val motorValidacion: String = "",
-    val cursor: PosicionCursor = PosicionCursor(1, 1, ""),
-    val panel: PanelEditor = PanelEditor.NINGUNO,
-    val ejecutando: Boolean = false,
-    val resultado: ResultadoEjecucion? = null,
-    val entradaPrograma: String = "",
-    val revisando: Boolean = false,
-    val revision: InformeRevision? = null,
-    val archivoVistaPrevia: String? = null,
-    val versionVistaPrevia: Int = 0,
-    val consolaWeb: List<LineaConsola> = emptyList(),
-    val archivosProyecto: List<String> = emptyList(),
-    val comparacion: Comparacion? = null,
-    val mensaje: String? = null,
-    val cargando: Boolean = true,
-    val error: String? = null
-) {
-    val pestanaActiva: Pestana? get() = pestanas.firstOrNull { it.ruta == activa }
-    val diagnosticosActivos: List<Diagnostico> get() = activa?.let { diagnosticos[it] }.orEmpty()
-    val hayCambiosSinGuardar: Boolean get() = pestanas.any { it.modificada }
-}
 
 @HiltViewModel
 class EditorViewModel @Inject constructor(
     estadoGuardado: SavedStateHandle,
     private val proyectos: RepositorioProyectos,
-    private val servicio: ServicioCodigo,
+    servicio: ServicioCodigo,
     private val actividad: RepositorioActividad,
     private val aprendizaje: RepositorioAprendizaje,
-    private val fragmentos: RepositorioFragmentos,
+    fragmentos: RepositorioFragmentos,
     private val repositorioPreferencias: RepositorioPreferencias
 ) : ViewModel() {
-    private val proyectoId: Long = checkNotNull(estadoGuardado.get<Long>("proyectoId"))
-    private val rutaInicial: String? = estadoGuardado.get<String>("ruta")?.takeIf { it.isNotBlank() }
+    private val destino = estadoGuardado.toRoute<Editor>()
+    private val proyectoId: Long = destino.proyectoId
+    private val rutaInicial: String? = destino.ruta?.takeIf { it.isNotBlank() }
 
     private val _estado = MutableStateFlow(EstadoEditor())
     val estado: StateFlow<EstadoEditor> = _estado.asStateFlow()
+
+    private val estadosPestana = LinkedHashMap<String, EstadoPestana>()
+    private val textosRespaldo = LinkedHashMap<String, String>()
+
+    private val _cursor = MutableStateFlow(PosicionCursor(1, 1, ""))
+    val cursor: StateFlow<PosicionCursor> = _cursor.asStateFlow()
+
+    private val _modificadas = MutableStateFlow<Set<String>>(emptySet())
+    val modificadas: StateFlow<Set<String>> = _modificadas.asStateFlow()
 
     val preferencias: StateFlow<PreferenciasUsuario> = repositorioPreferencias.preferencias.stateIn(viewModelScope, SharingStarted.Eagerly, PreferenciasUsuario())
 
     private val _cambiosExternos = MutableSharedFlow<CambioExterno>(extraBufferCapacity = 64)
     val cambiosExternos: SharedFlow<CambioExterno> = _cambiosExternos.asSharedFlow()
+    private var proveedorTexto: ((String) -> String?)? = null
+    private var proveedorSeleccion: (() -> String)? = null
+    private var verificadorModificada: ((String, String) -> Boolean)? = null
     private var trabajoGuardado: Job? = null
     private var trabajoValidacion: Job? = null
-    private var trabajoEjecucion: Job? = null
     private var ultimaEdicion = 0L
+
+    private val ejecucion = EjecucionEditor(
+        viewModelScope, _estado, preferencias, proyectoId, proyectos, servicio,
+        actividad, aprendizaje, ::textoActual, ::estaModificada, ::guardarInterno, ::guardarTodo, ::mensaje
+    )
+
+    private val asistencia = AsistenciaEditor(
+        viewModelScope, _estado, preferencias, _cambiosExternos, proyectos, servicio, fragmentos,
+        ::textoActual, ::textoGuardado, { proveedorTexto != null }, ::alCambiarTexto,
+        { proveedorSeleccion?.invoke().orEmpty().ifBlank { _cursor.value.seleccion } }, ::mensaje
+    )
 
     init {
         viewModelScope.launch {
@@ -138,6 +106,62 @@ class EditorViewModel @Inject constructor(
         }
     }
 
+    fun vincularEditor(
+        obtenerTexto: (String) -> String?,
+        obtenerSeleccion: () -> String,
+        verificarModificada: (String, String) -> Boolean
+    ) {
+        proveedorTexto = obtenerTexto
+        proveedorSeleccion = obtenerSeleccion
+        verificadorModificada = verificarModificada
+    }
+
+    fun desvincularEditor(respaldo: Map<String, String?>) {
+        respaldo.forEach { (ruta, texto) ->
+            if (texto != null) textosRespaldo[ruta] = texto
+        }
+        proveedorTexto = null
+        proveedorSeleccion = null
+        verificadorModificada = null
+    }
+
+    fun estadoPestana(ruta: String): EstadoPestana? = estadosPestana[ruta]
+    fun estaModificada(ruta: String?): Boolean = ruta != null && ruta in _modificadas.value
+    fun hayCambiosSinGuardar(): Boolean = _modificadas.value.isNotEmpty()
+
+    fun descartarCambios() {
+        trabajoGuardado?.cancel()
+        trabajoGuardado = null
+        trabajoValidacion?.cancel()
+        trabajoValidacion = null
+        textosRespaldo.clear()
+        proveedorTexto = null
+        proveedorSeleccion = null
+        verificadorModificada = null
+        estadosPestana.values.forEach { it.actualizarModificada(false) }
+        _modificadas.value = emptySet()
+    }
+
+    fun textoActual(ruta: String): String =
+        proveedorTexto?.invoke(ruta) ?: textosRespaldo[ruta] ?: textoGuardado(ruta)
+
+    fun textoParaVista(ruta: String): String =
+        textosRespaldo[ruta] ?: textoGuardado(ruta)
+
+    fun textosAbiertos(): Map<String, String> = _estado.value.pestanas.associate { it.ruta to textoActual(it.ruta) }
+
+    private fun textoGuardado(ruta: String): String =
+        estadosPestana[ruta]?.textoGuardado?.value
+            ?: _estado.value.pestanas.firstOrNull { it.ruta == ruta }?.textoInicial.orEmpty()
+
+    private fun actualizarSetModificada(ruta: String, modificada: Boolean) {
+        estadosPestana[ruta]?.actualizarModificada(modificada)
+        val actual = _modificadas.value
+        val yaEsta = ruta in actual
+        if (modificada && !yaEsta) _modificadas.value = actual + ruta
+        else if (!modificada && yaEsta) _modificadas.value = actual - ruta
+    }
+
     fun abrir(ruta: String) {
         val proyecto = _estado.value.proyecto ?: return
         val extension = ruta.substringAfterLast('/').substringAfterLast('.', "").lowercase()
@@ -146,15 +170,18 @@ class EditorViewModel @Inject constructor(
             return
         }
         if (_estado.value.pestanas.any { it.ruta == ruta }) {
-            _estado.update { it.copy(activa = ruta) }
+            activar(ruta)
             return
         }
         viewModelScope.launch {
             try {
                 val texto = proyectos.leer(proyecto, ruta)
                 proyectos.registrarApertura(proyecto, ruta)
-                _estado.update { it.copy(pestanas = it.pestanas + Pestana(ruta, texto, texto), activa = ruta) }
-                validarAhora(ruta)
+                estadosPestana[ruta] = EstadoPestana(ruta, texto)
+                textosRespaldo.remove(ruta)
+                _cursor.value = PosicionCursor(1, 1, "")
+                _estado.update { it.copy(pestanas = it.pestanas + Pestana(ruta, texto), activa = ruta) }
+                ejecucion.validarAhora(ruta)
             } catch (e: Exception) {
                 mensaje(e.message ?: "No se pudo abrir el archivo")
             }
@@ -164,8 +191,9 @@ class EditorViewModel @Inject constructor(
     fun activar(ruta: String) {
         val anterior = _estado.value.activa
         if (anterior != null && anterior != ruta && preferencias.value.guardadoAutomatico != GuardadoAutomatico.DESACTIVADO) {
-            _estado.value.pestanas.firstOrNull { it.ruta == anterior && it.modificada }?.let { guardar(it.ruta, silencioso = true) }
+            if (estaModificada(anterior)) guardar(anterior, silencioso = true)
         }
+        _cursor.value = estadosPestana[ruta]?.cursor?.value ?: PosicionCursor(1, 1, "")
         _estado.update { it.copy(activa = ruta) }
     }
 
@@ -176,28 +204,51 @@ class EditorViewModel @Inject constructor(
             _estado.update { it.copy(archivosProyecto = archivos) }
             var conflictos = 0
             _estado.value.pestanas.filter { rutas == null || it.ruta in rutas }.forEach { p ->
+                val modificada = estaModificada(p.ruta)
                 if (p.ruta !in archivos) {
-                    if (!p.modificada) cerrarPestana(p.ruta)
+                    if (!modificada) cerrarPestana(p.ruta)
                     return@forEach
                 }
                 val texto = runCatching { proyectos.leer(proyecto, p.ruta) }.getOrNull() ?: return@forEach
-                if (texto == p.textoGuardado) return@forEach
-                if (p.modificada) { conflictos++; return@forEach }
-                _estado.update { e -> e.copy(pestanas = e.pestanas.map { if (it.ruta == p.ruta) it.copy(textoGuardado = texto, textoActual = texto) else it }) }
+                val ep = estadosPestana[p.ruta]
+                if (ep != null && !ep.esTextoDistinto(texto)) return@forEach
+                if (modificada) { conflictos++; return@forEach }
+                ep?.actualizarGuardado(texto)
+                textosRespaldo.remove(p.ruta)
+                actualizarSetModificada(p.ruta, false)
                 _cambiosExternos.emit(CambioExterno(p.ruta, texto, deshacible = false))
-                validarAhora(p.ruta)
+                ejecucion.validarAhora(p.ruta)
             }
             if (conflictos > 0) mensaje("$conflictos archivo(s) cambiaron en disco pero tienen cambios sin guardar; se conservó tu versión")
         }
     }
 
     fun rutaRenombrada(anterior: String, nueva: String) {
-        _estado.update { e ->
-            fun mapear(r: String) = when {
-                r == anterior -> nueva
-                r.startsWith("$anterior/") -> nueva + r.removePrefix(anterior)
-                else -> r
+        fun mapear(r: String) = when {
+            r == anterior -> nueva
+            r.startsWith("$anterior/") -> nueva + r.removePrefix(anterior)
+            else -> r
+        }
+        val nuevosEstados = LinkedHashMap<String, EstadoPestana>()
+        estadosPestana.forEach { (ruta, ep) ->
+            val destinoRuta = mapear(ruta)
+            if (destinoRuta == ruta) {
+                nuevosEstados[ruta] = ep
+            } else {
+                val copia = EstadoPestana(destinoRuta, ep.textoGuardado.value).apply {
+                    actualizarCursor(ep.cursor.value)
+                    actualizarModificada(ep.modificada.value)
+                }
+                nuevosEstados[destinoRuta] = copia
             }
+        }
+        estadosPestana.clear()
+        estadosPestana.putAll(nuevosEstados)
+        val nuevosRespaldos = textosRespaldo.mapKeys { mapear(it.key) }
+        textosRespaldo.clear()
+        textosRespaldo.putAll(nuevosRespaldos)
+        _modificadas.value = _modificadas.value.map(::mapear).toSet()
+        _estado.update { e ->
             e.copy(
                 pestanas = e.pestanas.map { it.copy(ruta = mapear(it.ruta)) },
                 activa = e.activa?.let(::mapear),
@@ -214,70 +265,56 @@ class EditorViewModel @Inject constructor(
         return afectadas
     }
 
-    fun formatear(): Boolean {
-        val pestana = _estado.value.pestanaActiva ?: return false
-        val r = Formateador.formatear(pestana.lenguaje, pestana.textoActual, preferencias.value.sangriaEspacios)
-        when {
-            r.error != null -> mensaje(r.error)
-            !r.cambiado -> mensaje("El documento ya tiene el formato correcto")
-            else -> {
-                _cambiosExternos.tryEmit(CambioExterno(pestana.ruta, r.texto, deshacible = true))
-                mensaje(r.metodo)
-            }
-        }
-        return r.cambiado
-    }
-
-    fun simbolosActivos(): List<SimboloCodigo> = _estado.value.pestanaActiva?.let { ExtractorSimbolos.extraer(it.lenguaje, it.textoActual) }.orEmpty()
-
-    suspend fun buscarDefinicion(nombre: String): Triple<String, Int, Int>? {
-        val e = _estado.value
-        val proyecto = e.proyecto ?: return null
-        e.pestanaActiva?.let { p -> ExtractorSimbolos.definicion(p.lenguaje, p.textoActual, nombre)?.let { return Triple(p.ruta, it.linea, it.columna) } }
-        for (ruta in e.archivosProyecto) {
-            val lenguaje = Lenguaje.desdeNombreArchivo(ruta)
-            if (lenguaje != e.pestanaActiva?.lenguaje) continue
-            val texto = e.pestanas.firstOrNull { it.ruta == ruta }?.textoActual ?: runCatching { proyectos.leer(proyecto, ruta) }.getOrNull() ?: continue
-            ExtractorSimbolos.definicion(lenguaje, texto, nombre)?.let { return Triple(ruta, it.linea, it.columna) }
-        }
-        return null
-    }
-
-    fun compararCon(otra: String) {
-        val e = _estado.value
-        val proyecto = e.proyecto ?: return
-        val activa = e.pestanaActiva ?: return
-        viewModelScope.launch {
-            val texto = e.pestanas.firstOrNull { it.ruta == otra }?.textoActual ?: runCatching { proyectos.leer(proyecto, otra) }.getOrElse { mensaje(it.message); return@launch }
-            _estado.update { it.copy(comparacion = Comparacion(otra, activa.ruta, Diferencias.comparar(texto, activa.textoActual))) }
-        }
-    }
-
-    fun compararConGuardado() {
-        val activa = _estado.value.pestanaActiva ?: return
-        _estado.update { it.copy(comparacion = Comparacion("${activa.nombre} (guardado)", "${activa.nombre} (actual)", Diferencias.comparar(activa.textoGuardado, activa.textoActual))) }
-    }
-
-    fun cerrarComparacion() = _estado.update { it.copy(comparacion = null) }
-
-    fun abrirPanel(panel: PanelEditor) = _estado.update { it.copy(panel = panel) }
+    fun formatear(): Boolean = asistencia.formatear()
+    val analizadorSimbolos: AnalizadorEstructura get() = asistencia.analizadorSimbolos
+    fun simbolosActivos(): List<SimboloCodigo> = asistencia.simbolosActivos()
+    suspend fun buscarDefinicion(nombre: String): Triple<String, Int, Int>? = asistencia.buscarDefinicion(nombre)
+    fun compararCon(otra: String) = asistencia.compararCon(otra)
+    fun compararConGuardado() = asistencia.compararConGuardado()
+    fun cerrarComparacion() = asistencia.cerrarComparacion()
+    fun abrirPanel(panel: PanelEditor) = ejecucion.abrirPanel(panel)
 
     fun cerrarPestana(ruta: String) {
+        estadosPestana.remove(ruta)
+        textosRespaldo.remove(ruta)
+        _modificadas.value = _modificadas.value - ruta
         _estado.update { e ->
             val restantes = e.pestanas.filterNot { it.ruta == ruta }
-            e.copy(pestanas = restantes, activa = if (e.activa == ruta) restantes.lastOrNull()?.ruta else e.activa, diagnosticos = e.diagnosticos - ruta)
+            val nuevaActiva = if (e.activa == ruta) restantes.lastOrNull()?.ruta else e.activa
+            if (e.activa == ruta) {
+                _cursor.value = nuevaActiva?.let { estadosPestana[it]?.cursor?.value } ?: PosicionCursor(1, 1, "")
+            }
+            e.copy(pestanas = restantes, activa = nuevaActiva, diagnosticos = e.diagnosticos - ruta)
         }
     }
 
+    fun alCambiarTexto(ruta: String) = registrarCambioTexto(ruta, null)
+
     fun alCambiarTexto(ruta: String, texto: String) {
+        textosRespaldo[ruta] = texto
+        registrarCambioTexto(ruta, texto)
+    }
+
+    private fun registrarCambioTexto(ruta: String, textoExplicito: String?) {
         ultimaEdicion = System.currentTimeMillis()
-        _estado.update { e -> e.copy(pestanas = e.pestanas.map { if (it.ruta == ruta) it.copy(textoActual = texto) else it }) }
+        val ep = estadosPestana[ruta]
+        if (ep != null) {
+            ep.incrementarVersion()
+            val modificada = if (textoExplicito != null) {
+                ep.esTextoDistinto(textoExplicito)
+            } else {
+                verificadorModificada?.invoke(ruta, ep.textoGuardado.value)
+                    ?: textosRespaldo[ruta]?.let { ep.esTextoDistinto(it) }
+                    ?: false
+            }
+            actualizarSetModificada(ruta, modificada)
+        }
         val p = preferencias.value
         if (p.validacionEnVivo) {
             trabajoValidacion?.cancel()
             trabajoValidacion = viewModelScope.launch {
                 delay(p.retrasoValidacionMs.toLong())
-                validarAhora(ruta)
+                ejecucion.validarAhora(ruta)
             }
         }
         if (p.guardadoAutomatico == GuardadoAutomatico.CON_RETRASO) {
@@ -289,23 +326,17 @@ class EditorViewModel @Inject constructor(
         }
     }
 
-    fun alMoverCursor(posicion: PosicionCursor) = _estado.update { it.copy(cursor = posicion) }
-
-    private suspend fun validarAhora(ruta: String) {
-        val pestana = _estado.value.pestanas.firstOrNull { it.ruta == ruta } ?: return
-        if (pestana.lenguaje.name in preferencias.value.lenguajesSinValidacion) {
-            _estado.update { it.copy(diagnosticos = it.diagnosticos + (ruta to emptyList()), motorValidacion = "Validación desactivada para ${pestana.lenguaje.nombreVisible}") }
-            return
-        }
-        _estado.update { it.copy(validando = true) }
-        val resultado = servicio.validar(pestana.lenguaje, pestana.textoActual)
-        _estado.update { it.copy(validando = false, diagnosticos = it.diagnosticos + (ruta to resultado.diagnosticos), duracionValidacionMs = resultado.duracionMs, motorValidacion = resultado.motor) }
+    fun alMoverCursor(ruta: String, posicion: PosicionCursor) {
+        estadosPestana[ruta]?.actualizarCursor(posicion)
+        if (_estado.value.activa == ruta || _estado.value.activa == null) _cursor.value = posicion
     }
 
-    fun validar() {
-        val ruta = _estado.value.activa ?: return
-        viewModelScope.launch { validarAhora(ruta) }
+    fun alMoverCursor(posicion: PosicionCursor) {
+        _estado.value.activa?.let { estadosPestana[it]?.actualizarCursor(posicion) }
+        _cursor.value = posicion
     }
+
+    fun validar() = ejecucion.validar()
 
     fun guardar(ruta: String? = _estado.value.activa, silencioso: Boolean = false) {
         val proyecto = _estado.value.proyecto ?: return
@@ -316,19 +347,21 @@ class EditorViewModel @Inject constructor(
         }
     }
 
-    private suspend fun guardarInterno(proyecto: ProyectoEntidad, original: Pestana) {
-        var pestana = original
+    private suspend fun guardarInterno(proyecto: ProyectoEntidad, pestana: Pestana) {
+        var texto = textoActual(pestana.ruta)
         if (preferencias.value.formatearAlGuardar && pestana.lenguaje in setOf(Lenguaje.JSON, Lenguaje.CSS, Lenguaje.HTML)) {
-            val r = Formateador.formatear(pestana.lenguaje, pestana.textoActual, preferencias.value.sangriaEspacios)
+            val r = Formateador.formatear(pestana.lenguaje, texto, preferencias.value.sangriaEspacios)
             if (r.error == null && r.cambiado) {
-                pestana = pestana.copy(textoActual = r.texto)
-                _estado.update { e -> e.copy(pestanas = e.pestanas.map { if (it.ruta == pestana.ruta) it.copy(textoActual = r.texto) else it }) }
-                _cambiosExternos.emit(CambioExterno(pestana.ruta, r.texto, deshacible = true))
+                texto = r.texto
+                textosRespaldo[pestana.ruta] = texto
+                _cambiosExternos.emit(CambioExterno(pestana.ruta, texto, deshacible = true))
             }
         }
         try {
-            proyectos.guardar(proyecto, pestana.ruta, pestana.textoActual)
-            _estado.update { e -> e.copy(pestanas = e.pestanas.map { if (it.ruta == pestana.ruta) it.copy(textoGuardado = pestana.textoActual) else it }) }
+            proyectos.guardar(proyecto, pestana.ruta, texto)
+            estadosPestana[pestana.ruta]?.actualizarGuardado(texto)
+            textosRespaldo.remove(pestana.ruta)
+            actualizarSetModificada(pestana.ruta, false)
             actividad.registrarGuardado()
             aprendizaje.registrarDiagnosticos(_estado.value.diagnosticos[pestana.ruta].orEmpty(), "${proyecto.id}:${pestana.ruta}")
         } catch (e: Exception) {
@@ -338,140 +371,23 @@ class EditorViewModel @Inject constructor(
 
     suspend fun guardarTodo() {
         val proyecto = _estado.value.proyecto ?: return
-        _estado.value.pestanas.filter { it.modificada }.forEach { guardarInterno(proyecto, it) }
+        _estado.value.pestanas.filter { estaModificada(it.ruta) }.forEach { guardarInterno(proyecto, it) }
     }
 
-    fun mostrarPanel(panel: PanelEditor) = _estado.update { it.copy(panel = if (it.panel == panel) PanelEditor.NINGUNO else panel) }
-    fun cerrarPanel() = _estado.update { it.copy(panel = PanelEditor.NINGUNO) }
-    fun cambiarEntrada(texto: String) = _estado.update { it.copy(entradaPrograma = texto) }
-
-    fun ejecutar() {
-        val e = _estado.value
-        val pestana = e.pestanaActiva ?: return
-        val proyecto = e.proyecto ?: return
-        when (pestana.lenguaje) {
-            Lenguaje.HTML, Lenguaje.CSS -> abrirVistaPrevia()
-            Lenguaje.JAVASCRIPT -> viewModelScope.launch {
-                val usadoPorHtml = e.archivosProyecto.filter { it.endsWith(".html") }.any { html ->
-                    runCatching { proyectos.leer(proyecto, html) }.getOrDefault("").contains(pestana.nombre)
-                }
-                if (usadoPorHtml) abrirVistaPrevia() else ejecutarCodigo(pestana, proyecto)
-            }
-            Lenguaje.PYTHON -> ejecutarCodigo(pestana, proyecto)
-            else -> mensaje("Los archivos ${pestana.lenguaje.nombreVisible} no se ejecutan; se validan automáticamente")
-        }
-    }
-
-    fun ejecutarComoScript() {
-        val e = _estado.value
-        val pestana = e.pestanaActiva ?: return
-        val proyecto = e.proyecto ?: return
-        ejecutarCodigo(pestana, proyecto)
-    }
-
-    private fun ejecutarCodigo(pestana: Pestana, proyecto: ProyectoEntidad) {
-        trabajoEjecucion?.cancel()
-        trabajoEjecucion = viewModelScope.launch {
-            _estado.update { it.copy(ejecutando = true, panel = PanelEditor.EJECUCION, resultado = ResultadoEjecucion(EstadoEjecucion.EN_CURSO)) }
-            val validacion = servicio.validar(pestana.lenguaje, pestana.textoActual)
-            _estado.update { it.copy(diagnosticos = it.diagnosticos + (pestana.ruta to validacion.diagnosticos)) }
-            if (!validacion.esValido) {
-                val primero = validacion.errores.first()
-                aprendizaje.registrarDiagnosticos(validacion.errores, "${proyecto.id}:${pestana.ruta}", "EJECUCION")
-                _estado.update {
-                    it.copy(ejecutando = false, resultado = ResultadoEjecucion(EstadoEjecucion.ERROR, "", "${primero.titulo} (línea ${primero.linea}): ${primero.mensajeOriginal}", primero.tipo, primero.linea))
-                }
-                return@launch
-            }
-            if (pestana.modificada) guardarInterno(proyecto, pestana)
-            val limite = preferencias.value.limiteEjecucionSegundos
-            val resultado = when (pestana.lenguaje) {
-                Lenguaje.PYTHON -> { servicio.python.usarEntorno(proyectoId); servicio.ejecutarPython(pestana.textoActual, _estado.value.entradaPrograma, limite) }
-                else -> servicio.ejecutarJavaScript(pestana.textoActual, limite)
-            }
-            actividad.registrarEjecucion()
-            if (resultado.estado == EstadoEjecucion.ERROR || resultado.estado == EstadoEjecucion.TIEMPO_AGOTADO) {
-                val excepcion = resultado.excepcion ?: if (resultado.estado == EstadoEjecucion.TIEMPO_AGOTADO) "TiempoAgotado" else "Error"
-                val codigo = if (pestana.lenguaje == Lenguaje.PYTHON) ClasificadorMensajes.excepcionPython(excepcion) else ClasificadorMensajes.excepcionJavaScript(excepcion)
-                aprendizaje.registrarCodigo(codigo, pestana.lenguaje, "EJECUCION")
-            }
-            _estado.update { it.copy(ejecutando = false, resultado = resultado) }
-        }
-    }
-
-    fun detenerEjecucion() {
-        servicio.cancelarPython()
-        trabajoEjecucion?.cancel()
-        _estado.update { it.copy(ejecutando = false, resultado = (it.resultado ?: ResultadoEjecucion(EstadoEjecucion.CANCELADO)).copy(estado = EstadoEjecucion.CANCELADO)) }
-    }
-
-    fun abrirVistaPrevia() {
-        val e = _estado.value
-        viewModelScope.launch {
-            guardarTodo()
-            val activa = e.pestanaActiva?.ruta
-            val html = when {
-                activa != null && activa.endsWith(".html") -> activa
-                e.archivosProyecto.contains("index.html") -> "index.html"
-                else -> e.archivosProyecto.firstOrNull { it.endsWith(".html") }
-            }
-            if (html == null) {
-                mensaje("Crea un archivo .html para ver la vista previa")
-                return@launch
-            }
-            _estado.update { it.copy(archivoVistaPrevia = html, panel = PanelEditor.VISTA_PREVIA, versionVistaPrevia = it.versionVistaPrevia + 1, consolaWeb = emptyList()) }
-        }
-    }
-
-    fun recargarVistaPrevia() {
-        viewModelScope.launch {
-            guardarTodo()
-            _estado.update { it.copy(versionVistaPrevia = it.versionVistaPrevia + 1, consolaWeb = emptyList()) }
-        }
-    }
-
-    fun agregarConsola(linea: LineaConsola) = _estado.update { it.copy(consolaWeb = (it.consolaWeb + linea).takeLast(300)) }
-
-    fun revisar() {
-        val pestana = _estado.value.pestanaActiva ?: return
-        viewModelScope.launch {
-            _estado.update { it.copy(revisando = true, panel = PanelEditor.REVISION) }
-            val diagnosticos = servicio.validar(pestana.lenguaje, pestana.textoActual).diagnosticos
-            val informe = runCatching { servicio.revisar(pestana.lenguaje, pestana.textoActual, diagnosticos) }.getOrNull()
-            _estado.update { it.copy(revisando = false, revision = informe) }
-        }
-    }
-
-    fun propuesta(diagnostico: Diagnostico): PropuestaCorreccion? {
-        val pestana = _estado.value.pestanaActiva ?: return null
-        return CorrectorAutomatico.proponer(diagnostico, pestana.textoActual)
-    }
-
-    fun aplicarPropuesta(propuesta: PropuestaCorreccion): String? {
-        val pestana = _estado.value.pestanaActiva ?: return null
-        val lineas = pestana.textoActual.split("\n").toMutableList()
-        if (propuesta.linea - 1 !in lineas.indices) return null
-        lineas[propuesta.linea - 1] = propuesta.corregida
-        return lineas.joinToString("\n")
-    }
-
-    fun prepararMentor(tipo: TipoSolicitud, diagnostico: Diagnostico? = null) {
-        val e = _estado.value
-        val pestana = e.pestanaActiva ?: return
-        val codigo = e.cursor.seleccion.ifBlank { pestana.textoActual }
-        SolicitudMentorCompartida.establecer(tipo, pestana.lenguaje, codigo, diagnostico, e.revision?.hallazgos.orEmpty())
-    }
-
-    fun guardarFragmento(titulo: String, etiquetas: String) {
-        val e = _estado.value
-        val pestana = e.pestanaActiva ?: return
-        val codigo = e.cursor.seleccion.ifBlank { pestana.textoActual }
-        viewModelScope.launch {
-            runCatching { fragmentos.guardar(null, titulo, "Guardado desde ${pestana.nombre}", codigo, pestana.lenguaje, etiquetas.split(','), true) }
-                .onSuccess { mensaje("Fragmento guardado en tu biblioteca") }
-                .onFailure { mensaje(it.message ?: "No se pudo guardar el fragmento") }
-        }
-    }
+    fun mostrarPanel(panel: PanelEditor) = ejecucion.mostrarPanel(panel)
+    fun cerrarPanel() = ejecucion.cerrarPanel()
+    fun cambiarEntrada(texto: String) = ejecucion.cambiarEntrada(texto)
+    fun ejecutar() = ejecucion.ejecutar()
+    fun ejecutarComoScript() = ejecucion.ejecutarComoScript()
+    fun detenerEjecucion() = ejecucion.detenerEjecucion()
+    fun abrirVistaPrevia() = ejecucion.abrirVistaPrevia()
+    fun recargarVistaPrevia() = ejecucion.recargarVistaPrevia()
+    fun agregarConsola(linea: LineaConsola) = ejecucion.agregarConsola(linea)
+    fun revisar() = asistencia.revisar()
+    fun propuesta(diagnostico: Diagnostico): PropuestaCorreccion? = asistencia.propuesta(diagnostico)
+    fun aplicarPropuesta(propuesta: PropuestaCorreccion): String? = asistencia.aplicarPropuesta(propuesta)
+    fun prepararMentor(tipo: TipoSolicitud, diagnostico: Diagnostico? = null) = asistencia.prepararMentor(tipo, diagnostico)
+    fun guardarFragmento(titulo: String, etiquetas: String) = asistencia.guardarFragmento(titulo, etiquetas)
 
     fun refrescarArchivos() {
         val proyecto = _estado.value.proyecto ?: return
@@ -491,6 +407,5 @@ class EditorViewModel @Inject constructor(
     }
 
     fun mensaje(texto: String?) = _estado.update { it.copy(mensaje = texto) }
-
     fun carpetaRaiz(): java.io.File = proyectos.archivos.raiz
 }

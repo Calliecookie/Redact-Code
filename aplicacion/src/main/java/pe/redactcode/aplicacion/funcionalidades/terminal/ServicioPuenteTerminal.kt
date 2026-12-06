@@ -7,7 +7,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.withContext
 import pe.redactcode.aplicacion.datos.ServicioCodigo
-import pe.redactcode.aplicacion.nucleo.preferencias.RepositorioPreferencias
+import pe.redactcode.aplicacion.base.preferencias.RepositorioPreferencias
 import pe.redactcode.nucleo.ide.ResultadoComando
 import pe.redactcode.nucleo.modelo.EstadoEjecucion
 import pe.redactcode.nucleo.ide.ComandoInterno

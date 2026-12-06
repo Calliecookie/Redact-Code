@@ -10,7 +10,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import pe.redactcode.aplicacion.datos.RepositorioGitHub
 import pe.redactcode.aplicacion.datos.RepositorioRetos
-import pe.redactcode.aplicacion.nucleo.preferencias.RepositorioPreferencias
+import pe.redactcode.aplicacion.base.preferencias.RepositorioPreferencias
 import pe.redactcode.aplicacion.trabajos.TrabajadorRecordatorioRepaso
 import javax.inject.Inject
 

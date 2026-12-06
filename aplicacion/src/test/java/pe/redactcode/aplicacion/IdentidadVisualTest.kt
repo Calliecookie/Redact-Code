@@ -8,7 +8,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import pe.redactcode.aplicacion.nucleo.diseno.EntradaMarca
+import pe.redactcode.aplicacion.base.diseno.EntradaMarca
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], application = android.app.Application::class)
@@ -25,14 +25,14 @@ class IdentidadVisualTest {
     @Test
     fun fondoDeVentanaClaroPorDefecto() {
         val c = ApplicationProvider.getApplicationContext<android.content.Context>().getColor(R.color.fondo_ventana)
-        assertEquals(0xFFF6F8FA.toInt(), c)
+        assertEquals(0xFFFDF6E3.toInt(), c)
     }
 
     @Test
     @Config(sdk = [35], application = android.app.Application::class, qualifiers = "night")
     fun fondoDeVentanaOscuroEnModoNocturno() {
         val c = ApplicationProvider.getApplicationContext<android.content.Context>().getColor(R.color.fondo_ventana)
-        assertEquals(0xFF0F131A.toInt(), c)
+        assertEquals(0xFF05070B.toInt(), c)
     }
 
     @Test

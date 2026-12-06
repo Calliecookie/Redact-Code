@@ -16,15 +16,15 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import pe.redactcode.aplicacion.datos.RepositorioExtensiones
 import pe.redactcode.aplicacion.funcionalidades.editor.ControladorEditores
-import pe.redactcode.aplicacion.nucleo.archivos.GestorArchivos
-import pe.redactcode.aplicacion.nucleo.diseno.ColoresEditorOscuro
-import pe.redactcode.aplicacion.nucleo.diseno.ModoTema
-import pe.redactcode.aplicacion.nucleo.preferencias.FuenteEditor
-import pe.redactcode.aplicacion.nucleo.preferencias.GuardadoAutomatico
-import pe.redactcode.aplicacion.nucleo.preferencias.OrdenArchivos
-import pe.redactcode.aplicacion.nucleo.preferencias.PreferenciasUsuario
-import pe.redactcode.aplicacion.nucleo.preferencias.ProveedorAgenteTipo
-import pe.redactcode.aplicacion.nucleo.preferencias.RepositorioPreferencias
+import pe.redactcode.aplicacion.base.archivos.GestorArchivos
+import pe.redactcode.aplicacion.base.diseno.ColoresEditorOscuro
+import pe.redactcode.aplicacion.base.preferencias.FuenteEditor
+import pe.redactcode.aplicacion.base.preferencias.GuardadoAutomatico
+import pe.redactcode.aplicacion.base.preferencias.ModoTema
+import pe.redactcode.aplicacion.base.preferencias.OrdenArchivos
+import pe.redactcode.aplicacion.base.preferencias.PreferenciasUsuario
+import pe.redactcode.aplicacion.base.preferencias.ProveedorAgenteTipo
+import pe.redactcode.aplicacion.base.preferencias.RepositorioPreferencias
 import pe.redactcode.nucleo.extensiones.FragmentosBase
 import pe.redactcode.nucleo.extensiones.TemaExtension
 import pe.redactcode.nucleo.modelo.Lenguaje
@@ -53,6 +53,8 @@ class AjustesYExtensionesTest {
         assertFalse(p.agenteEliminar)
         assertFalse(p.consentimientoIA)
         assertTrue(p.agenteLeerProyecto)
+        assertFalse(p.reducirMovimiento)
+        assertTrue(p.vibracionInterfaz)
     }
 
     @Test
@@ -76,6 +78,8 @@ class AjustesYExtensionesTest {
         preferencias.formatearAlGuardar(true)
         preferencias.stickyScroll(false)
         preferencias.animaciones(false)
+        preferencias.reducirMovimiento(true)
+        preferencias.vibracionInterfaz(false)
         preferencias.altoContraste(true)
         preferencias.objetivosGrandes(true)
         preferencias.mostrarMigas(false)
@@ -118,6 +122,8 @@ class AjustesYExtensionesTest {
         assertTrue(p.formatearAlGuardar)
         assertFalse(p.stickyScroll)
         assertFalse(p.animaciones)
+        assertTrue(p.reducirMovimiento)
+        assertFalse(p.vibracionInterfaz)
         assertTrue(p.altoContraste)
         assertTrue(p.objetivosGrandes)
         assertFalse(p.mostrarMigas)
@@ -170,6 +176,37 @@ class AjustesYExtensionesTest {
         assertTrue(p.bloqueoBiometrico)
         assertEquals(ModoTema.OSCURO, p.modoTema)
         assertEquals(14, p.tamanoFuenteEditor)
+    }
+
+    @Test
+    fun modoTemaSeGuardaYSeLeePorSuNombre() = runBlocking {
+        assertEquals(listOf("OSCURO", "CLARO", "SISTEMA"), ModoTema.entries.map { it.name })
+        ModoTema.entries.forEach { modo ->
+            preferencias.modoTema(modo)
+            assertEquals(modo, RepositorioPreferencias(contexto).actuales().modoTema)
+        }
+    }
+
+    @Test
+    fun preferenciasDeMovimientoSeGuardanYLeenPorSuNombre() = runBlocking {
+        val archivoRepo = java.io.File("src/main/java/pe/redactcode/aplicacion/base/preferencias/RepositorioPreferencias.kt")
+            .takeIf { it.exists() }
+            ?: java.io.File("aplicacion/src/main/java/pe/redactcode/aplicacion/base/preferencias/RepositorioPreferencias.kt")
+        val codigo = archivoRepo.readText()
+        assertTrue(codigo.contains("booleanPreferencesKey(\"reducir_movimiento\")"))
+        assertTrue(codigo.contains("booleanPreferencesKey(\"vibracion_interfaz\")"))
+
+        preferencias.reducirMovimiento(true)
+        preferencias.vibracionInterfaz(false)
+        val leidas = RepositorioPreferencias(contexto).actuales()
+        assertTrue(leidas.reducirMovimiento)
+        assertFalse(leidas.vibracionInterfaz)
+
+        preferencias.reducirMovimiento(false)
+        preferencias.vibracionInterfaz(true)
+        val restauradas = RepositorioPreferencias(contexto).actuales()
+        assertFalse(restauradas.reducirMovimiento)
+        assertTrue(restauradas.vibracionInterfaz)
     }
 
     private suspend fun esperar(condicion: () -> Boolean) {

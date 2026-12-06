@@ -21,3 +21,4 @@ rootProject.name = "RedactCode"
 
 include(":nucleo")
 include(":aplicacion")
+include(":perfiles")

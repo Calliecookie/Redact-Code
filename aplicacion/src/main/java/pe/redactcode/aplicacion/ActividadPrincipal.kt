@@ -6,25 +6,27 @@ import android.content.Intent
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.view.MotionEvent
 import androidx.core.content.edit
 import android.view.animation.PathInterpolator
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.unit.dp
-import pe.redactcode.aplicacion.navegacion.EstadoAcceso
-import pe.redactcode.aplicacion.nucleo.diseno.EntradaMarca
-import pe.redactcode.aplicacion.nucleo.diseno.entradaSuave
-import pe.redactcode.aplicacion.nucleo.diseno.ModoTema
+import pe.redactcode.aplicacion.navegacion.acceso.EstadoAcceso
+import pe.redactcode.aplicacion.base.diseno.EntradaMarca
+import pe.redactcode.aplicacion.base.diseno.entradaSuave
+import pe.redactcode.aplicacion.base.preferencias.ModoTema
 import android.os.Bundle
 import android.os.SystemClock
 import androidx.activity.viewModels
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
@@ -32,11 +34,13 @@ import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dagger.hilt.android.AndroidEntryPoint
-import pe.redactcode.aplicacion.navegacion.AccesoViewModel
+import pe.redactcode.aplicacion.navegacion.acceso.AccesoViewModel
+import pe.redactcode.aplicacion.base.diseno.Redact
+import pe.redactcode.aplicacion.base.diseno.TemaRedact
 import pe.redactcode.aplicacion.navegacion.AppRedactCode
-import pe.redactcode.aplicacion.nucleo.diseno.TemaRedactCode
-import pe.redactcode.aplicacion.nucleo.preferencias.PreferenciasUsuario
-import pe.redactcode.aplicacion.nucleo.preferencias.RepositorioPreferencias
+import pe.redactcode.aplicacion.base.notificarToqueFrecuencia
+import pe.redactcode.aplicacion.base.preferencias.PreferenciasUsuario
+import pe.redactcode.aplicacion.base.preferencias.RepositorioPreferencias
 import javax.inject.Inject
 
 @AndroidEntryPoint
@@ -79,14 +83,31 @@ class ActividadPrincipal : FragmentActivity() {
                 ajustesArranque.edit { putBoolean(CLAVE_ANIMACIONES, preferencias.animaciones) }
             }
             LaunchedEffect(preferencias.modoTema) { aplicarModoNocturno(preferencias.modoTema) }
-            TemaRedactCode(
-                modo = preferencias.modoTema,
+            val oscuro = when (preferencias.modoTema) {
+                ModoTema.OSCURO -> true
+                ModoTema.CLARO -> false
+                ModoTema.SISTEMA -> isSystemInDarkTheme()
+            }
+            LaunchedEffect(oscuro) {
+                val barra = if (oscuro) {
+                    SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+                } else {
+                    SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
+                }
+                enableEdgeToEdge(statusBarStyle = barra, navigationBarStyle = barra)
+            }
+            TemaRedact(
+                oscuro = oscuro,
                 escalaTexto = preferencias.escalaTexto,
                 altoContraste = preferencias.altoContraste,
                 animaciones = preferencias.animaciones,
-                objetivosGrandes = preferencias.objetivosGrandes
+                objetivosGrandes = preferencias.objetivosGrandes,
+                cristal = preferencias.efectoCristal,
+                luces = preferencias.lucesFondo,
+                reducirMovimiento = preferencias.reducirMovimiento,
+                vibracion = preferencias.vibracionInterfaz
             ) {
-                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+                Box(Modifier.fillMaxSize().background(Redact.colores.fondo)) {
                     Box(Modifier.fillMaxSize().entradaSuave(animar, retardoMs = 60, duracionMs = 200, desplazamiento = 8.dp, clave = "arranque")) {
                         AppRedactCode(
                             destinoInicial = destinoSolicitado.value,
@@ -130,6 +151,13 @@ class ActividadPrincipal : FragmentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         destinoSolicitado.value = intent.getStringExtra(EXTRA_DESTINO)
+    }
+
+    override fun dispatchTouchEvent(ev: MotionEvent?): Boolean {
+        if (ev != null) {
+            notificarToqueFrecuencia(this)
+        }
+        return super.dispatchTouchEvent(ev)
     }
 
     companion object {

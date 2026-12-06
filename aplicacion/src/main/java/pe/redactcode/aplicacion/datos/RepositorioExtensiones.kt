@@ -15,9 +15,10 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import pe.redactcode.aplicacion.nucleo.diseno.ColoresEditor
-import pe.redactcode.aplicacion.nucleo.preferencias.PreferenciasUsuario
-import pe.redactcode.aplicacion.nucleo.preferencias.RepositorioPreferencias
+import kotlinx.serialization.json.Json
+import pe.redactcode.aplicacion.base.diseno.ColoresEditor
+import pe.redactcode.aplicacion.base.preferencias.PreferenciasUsuario
+import pe.redactcode.aplicacion.base.preferencias.RepositorioPreferencias
 import pe.redactcode.nucleo.extensiones.ErrorExtension
 import pe.redactcode.nucleo.extensiones.FragmentoExtension
 import pe.redactcode.nucleo.extensiones.FragmentosBase
@@ -36,6 +37,7 @@ class RepositorioExtensiones @Inject constructor(
     private val preferencias: RepositorioPreferencias
 ) {
     private val alcance = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val json = Json { ignoreUnknownKeys = true }
     private val carpeta: File by lazy { File(contexto.filesDir, "extensiones").apply { mkdirs() } }
     private val _instaladas = MutableStateFlow<List<ManifiestoExtension>>(emptyList())
     val manifiestos: StateFlow<List<ManifiestoExtension>> = _instaladas.asStateFlow()
@@ -48,7 +50,7 @@ class RepositorioExtensiones @Inject constructor(
 
     suspend fun recargar() = withContext(Dispatchers.IO) {
         _instaladas.value = carpeta.listFiles { f -> f.extension == "json" }.orEmpty().mapNotNull { f ->
-            runCatching { LectorExtensiones.validar(kotlinx.serialization.json.Json { ignoreUnknownKeys = true }.decodeFromString<ManifiestoExtension>(f.readText())) }.getOrNull()
+            runCatching { LectorExtensiones.validar(json.decodeFromString<ManifiestoExtension>(f.readText())) }.getOrNull()
         }.sortedBy { it.nombre.lowercase() }
     }
 

@@ -3,8 +3,8 @@ package pe.redactcode.aplicacion.datos
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import pe.redactcode.aplicacion.nucleo.base_datos.ProyectoEntidad
-import pe.redactcode.aplicacion.nucleo.seguridad.AlmacenCredenciales
+import pe.redactcode.aplicacion.base.base_datos.ProyectoEntidad
+import pe.redactcode.aplicacion.base.seguridad.AlmacenCredenciales
 import pe.redactcode.nucleo.github.ClienteGitHub
 import pe.redactcode.nucleo.github.EntradaContenido
 import pe.redactcode.nucleo.github.ErrorGitHub

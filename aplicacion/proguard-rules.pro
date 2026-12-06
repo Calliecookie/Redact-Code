@@ -1,3 +1,7 @@
+-keep class io.github.rosemoe.** { *; }
 -keep class org.mozilla.javascript.** { *; }
+-keep class org.nehuatl.llamacpp.** { *; }
 -dontwarn org.mozilla.javascript.**
 -dontwarn javax.lang.model.**
+-dontwarn com.google.auto.value.AutoValue
+-dontwarn kotlin.Cloneable$DefaultImpls

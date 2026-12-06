@@ -12,7 +12,7 @@ object FragmentosBase {
         version = "2.0.0",
         autor = "Redact Code",
         descripcion = "Fragmentos frecuentes para Python, JavaScript, HTML, CSS y JSON.",
-        licencia = "MIT",
+        licencia = "Propietaria · Copyright (c) 2026 Calliecookie",
         fragmentos = listOf(
             f("Función", "def", "PYTHON", "Define una función", "def \${1:nombre}(\${2:parametros}):", "\t\${0:pass}"),
             f("Clase", "class", "PYTHON", "Define una clase con constructor", "class \${1:Nombre}:", "\tdef __init__(self\${2:, parametros}):", "\t\t\${0:pass}"),

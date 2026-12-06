@@ -1,100 +1,141 @@
-# Guía de compilación y ejecución — Redact Code v2.0 - Renovacion integral del IDE
+# Guía de compilación y ejecución — Redact Code v3.0
 
-Esta guía explica cómo abrir el proyecto en Android Studio y ejecutarlo en tu celular con el botón **Run**. El proyecto no incluye ni genera instaladores (APK/AAB) de distribución.
+Esta guía describe los requisitos del entorno, cómo abrir y compilar Redact Code en Android Studio, cómo generar los APK optimizados por arquitectura, cómo regenerar el perfil de arranque y cómo ejecutar las pruebas automatizadas y el análisis estático.
 
-## 1. Requisitos
+---
 
-| Componente | Versión usada y verificada |
-|---|---|
-| Android Studio | Versión con JetBrains Runtime 25 (la instalada en este equipo) |
-| JDK | JDK 25 (`gradle/gradle-daemon-jvm.properties` lo exige para el daemon). El JBR 25 de Android Studio lo cumple; en Linux se instaló `openjdk-25-jdk-headless` |
-| Gradle | 9.9.1 (se descarga automáticamente con el *wrapper*) |
-| Android Gradle Plugin | 9.5.1 |
-| Kotlin | 2.4.21 (Kotlin integrado de AGP 9) |
-| Android SDK | Plataforma **Android 37** (`compileSdk`), `targetSdk` 36, `minSdk` 26 (Android 8.0) |
-| Chaquopy | 17.2.0 con Python 3.13 |
-| Conexión a internet | Solo para la primera sincronización (descarga de dependencias) |
+## 1. Requisitos del entorno
 
-ABI incluidas: `arm64-v8a` (celulares actuales) y `x86_64` (emulador). Python 3.13 de Chaquopy no ofrece `armeabi-v7a`, por lo que los teléfonos de 32 bits no son compatibles.
+| Componente | Versión verificada | Notas |
+|---|---|---|
+| **Android Studio** | Versión con JetBrains Runtime 25 | Incluye JBR 25 compatible con el daemon de Gradle. |
+| **JDK** | **JDK 25** | Exigido por `gradle/gradle-daemon-jvm.properties` (`toolchainVersion=25`). |
+| **Gradle** | **9.9.1** | Descargado automáticamente por el *wrapper* (`./gradlew` / `.\gradlew.bat`). |
+| **Android Gradle Plugin (AGP)** | **9.5.2** | — |
+| **Kotlin** | **2.4.21** | Integrado mediante AGP 9 + plugin Compose; KSP `2.3.13`. |
+| **Android SDK** | `compileSdk` **37** · `targetSdk` **36** · `minSdk` **26** | Android 8.0 o superior. |
+| **NDK** | **28.2.13676358** | Requerido para compilar `libtermux.so` con alineación de 16 KB. |
+| **CMake** | **3.31.6** | Configurado en `aplicacion/build.gradle.kts` (`src/main/cpp/CMakeLists.txt`). |
+| **Chaquopy / Python** | Chaquopy **17.2.0** · Python **3.13** | Solo disponible para ABI de 64 bits (`arm64-v8a` y `x86_64`). |
+| **Red (primera compilación)** | Maven Central, Google Maven, Gradle Plugin Portal y **JitPack** | `settings.gradle.kts` restringe `https://jitpack.io` al grupo `com.github.termux.termux-app`. |
 
-## 2. Abrir el proyecto
+---
 
-1. En Android Studio elige **File › Open** y selecciona la carpeta **RedactCode**.
-2. Acepta la sincronización de Gradle. La primera vez descarga Gradle, las dependencias y el entorno de Python de Chaquopy (varios cientos de MB).
-3. Si Android Studio pide instalar la plataforma Android 37 o *build-tools*, acepta la instalación desde el SDK Manager.
-4. El archivo `local.properties` apunta al SDK de este equipo. Si abres el proyecto en otra computadora, Android Studio lo regenera automáticamente.
+## 2. Abrir el proyecto en Android Studio
 
-## 3. Ejecutar en tu celular por USB
+1. En Android Studio elige **File › Open** y selecciona la carpeta raíz del repositorio.
+2. Permite que Gradle descargue dependencias, el entorno Python de Chaquopy y el paquete nativo de `llamacpp-kotlin`.
+3. Si el SDK Manager solicita instalar la plataforma **Android 37**, el **NDK 28.2.13676358** o **CMake 3.31.6**, acepta la instalación.
+4. `local.properties` se genera localmente con la ruta `sdk.dir` (y nunca se versiona).
 
-1. En el celular: **Ajustes › Acerca del teléfono** y toca 7 veces **Número de compilación** para activar las opciones de desarrollador.
-2. En **Opciones de desarrollador** activa **Depuración por USB**.
-3. Conecta el celular por USB y acepta el diálogo «¿Permitir depuración USB?».
-4. En Android Studio selecciona tu celular en el selector de dispositivos.
-5. Selecciona la configuración de ejecución **aplicacion** (Android Studio la crea al sincronizar) y pulsa **Run ▶**.
+Para ejecutar directamente en un teléfono o emulador conectado desde Android Studio, selecciona la configuración **`aplicacion`** y pulsa **Run ▶** (compila la variante `debug`).
 
-Android Studio compila la variante *debug*, la instala y abre Redact Code. Ese paquete temporal lo maneja Android Studio internamente para instalar en el dispositivo; el proyecto no genera ni conserva instaladores de distribución.
+---
 
-## 4. Ejecutar las pruebas
+## 3. Compilar por línea de comandos
 
-Desde Android Studio: clic derecho sobre `nucleo/src/test` o `aplicacion/src/test` › **Run Tests**.
+En Windows asegúrate de que `JAVA_HOME` apunte a JDK/JBR 25 y de incluir herramientas POSIX en `PATH` si vas a correr las pruebas del núcleo (por ejemplo, `C:\Program Files\Git\usr\bin`):
 
-Desde la terminal de Android Studio:
-
-```
-gradlew :nucleo:test
-gradlew :aplicacion:testDebugUnitTest
+```powershell
+$env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
+$env:PATH = "C:\Program Files\Git\usr\bin;" + $env:PATH
 ```
 
-Las pruebas de `:aplicacion` usan Robolectric (se ejecutan en la JVM, sin dispositivo). La primera ejecución descarga el entorno de Robolectric.
-
-## 5. Problemas conocidos del entorno de compilación
-
-- **«Unable to establish loopback connection»** al iniciar Gradle desde una terminal: ocurre cuando la carpeta temporal del sistema no admite *sockets* de dominio Unix. Solución: definir la variable de entorno `JAVA_TOOL_OPTIONS=-Djdk.net.unixdomain.tmpdir=C:\ruta\corta` antes de ejecutar `gradlew`. Android Studio normalmente no presenta este problema.
-- **Advertencia de Chaquopy sobre `buildPython`**: si el equipo no tiene Python 3.13 instalado, Chaquopy no precompila el código Python a *bytecode* y lo empaqueta como fuente `.py`. La aplicación funciona igual; solo el primer arranque de Python es algo más lento. Para eliminar la advertencia instala Python 3.13 y agrega `buildPython("ruta\\python.exe")` en el bloque `chaquopy { defaultConfig { } }`.
-- **Rutas largas en Windows**: el proyecto funciona con rutas largas cuando `LongPathsEnabled` está activo (lo está en este equipo). Si se copia a otro equipo, se recomienda ubicarlo en una ruta corta como `C:\Proyectos\RedactCode`.
-
-## 6. Estructura del proyecto
-
-```
-RedactCode/
-├── settings.gradle.kts, build.gradle.kts, gradle.properties, gradle/
-├── nucleo/                 Módulo Kotlin/JVM (dominio y lógica reutilizable)
-│   └── src/main/resources/pe/redactcode/nucleo/
-│       ├── catalogos/      explicaciones_errores.json, retos.json, proyectos_guiados.json, conceptos.json
-│       └── js/             acorn.js (MIT), analisis_redact.js
-├── aplicacion/             Aplicación Android
-│   ├── src/main/java/pe/redactcode/aplicacion/
-│   ├── src/main/python/    redact_python.py
-│   ├── src/main/res/       iconos generados desde el logo oficial, JetBrains Mono
-│   └── esquemas/           esquema Room exportado
-├── recursos_graficos/      logo original y licencia de JetBrains Mono
-└── documentacion/          esta documentación
+### Variante de depuración (`debug`)
+```bash
+./gradlew :aplicacion:assembleDebug
 ```
 
-## 7. Verificación por línea de comandos sin generar APK (V2.0)
+### Variante optimizada (`release`)
+La configuración `release` activa R8 (`isMinifyEnabled = true`), reducción de recursos (`isShrinkResources = true`), incorpora `aplicacion/src/main/baseline-prof.txt` y firma el APK con la clave de depuración del SDK para pruebas internas:
 
-Estas son las tareas usadas para verificar V2.0. Ninguna genera APK ni AAB:
-
+```bash
+./gradlew :aplicacion:assembleRelease
 ```
-./gradlew :nucleo:test
-./gradlew :aplicacion:compileDebugKotlin
-./gradlew :aplicacion:testDebugUnitTest
+
+---
+
+## 4. Generar el APK por arquitectura
+
+La propiedad de Gradle `abiPublicacion` controla las ABI incluidas en `ndk.abiFilters` dentro de `aplicacion/build.gradle.kts`. Los únicos valores válidos son `arm64-v8a` y `x86_64` (cualquier otro valor falla inmediatamente al configurar el proyecto).
+
+| Objetivo | Comando | Resultado |
+|---|---|---|
+| **Teléfonos reales (`arm64-v8a`)** | `./gradlew :aplicacion:assembleRelease -PabiPublicacion=arm64-v8a` | Genera el APK optimizado solo con bibliotecas nativas `arm64-v8a` (sin `lib/x86_64`). |
+| **Emuladores (`x86_64`)** | `./gradlew :aplicacion:assembleRelease -PabiPublicacion=x86_64` | Genera el APK optimizado solo con bibliotecas nativas `x86_64` (sin `lib/arm64-v8a`). |
+| **Ambas arquitecturas (por defecto)** | `./gradlew :aplicacion:assembleRelease` | Si no se pasa `-PabiPublicacion`, empaqueta `arm64-v8a` y `x86_64` en un mismo APK. |
+
+En Windows sustituye `./gradlew` por `.\gradlew.bat`.
+
+---
+
+## 5. Regenerar el perfil de arranque (`baseline-prof.txt`)
+
+El módulo `:perfiles` contiene `GeneradorPerfilArranque`, que recorre el inicio, la bienvenida si aparece, la apertura/desplazamiento de un archivo en el editor y el panel de Redact AI para generar el archivo `aplicacion/src/main/baseline-prof.txt` que optimiza el arranque e interfaces en frío en la variante `release`.
+
+Con un emulador o dispositivo de pruebas conectado y desbloqueado:
+
+```bash
+./gradlew :aplicacion:generateReleaseBaselineProfile
+```
+
+### Advertencia crítica en Windows (rutas largas)
+En Windows, **`adb` tiene un límite de 260 caracteres** al extraer el archivo del perfil desde el emulador. Si ejecutas la generación del perfil desde una carpeta con una ruta larga, **`adb` fallará silenciosamente al copiar, borrará `aplicacion/src/main/baseline-prof.txt` y Gradle terminará mostrando igualmente `BUILD SUCCESSFUL`**.
+
+Para generar el perfil en Windows sin perder el archivo:
+1. Clona o ubica la copia de trabajo en una **ruta corta** (por ejemplo, `C:\rc` o `C:\Proyectos\RedactCode`).
+2. Ejecuta `.\gradlew.bat :aplicacion:generateReleaseBaselineProfile`.
+3. **Comprueba siempre inmediatamente después** con `git status` que `aplicacion/src/main/baseline-prof.txt` aparezca como **`modified`** y **nunca como `deleted`**.
+
+---
+
+## 6. Ejecutar pruebas y análisis estático (lint)
+
+### Pruebas unitarias en JVM (sin dispositivo)
+```bash
+# Módulo :nucleo (JUnit 4) + módulo :aplicacion (Robolectric y Compose UI Test)
+./gradlew :nucleo:test :aplicacion:testDebugUnitTest
+```
+- En Windows, `PuenteTest` (del módulo `:nucleo`) requiere un intérprete `/bin/sh` POSIX y se omite automáticamente cuando no está en un entorno Unix/Linux; el resto de pruebas de `:nucleo` necesita al menos `sh`/`cat` accesibles en `PATH` (`C:\Program Files\Git\usr\bin`).
+
+### Análisis estático de Android (Lint)
+```bash
 ./gradlew :aplicacion:lintDebug
 ```
+- En Windows, si el compilador K2 falla durante el análisis en paralelo, repite el comando con `--no-parallel`:
+  ```powershell
+  .\gradlew.bat :aplicacion:lintDebug --no-parallel
+  ```
 
-No se ejecutaron `assembleDebug`, `bundle*` ni `installDebug`. La instalación y las pruebas en el dispositivo se hacen desde Android Studio con **Run**.
+### Pruebas Python de escritorio
+Con Python 3.13 instalado en el equipo pueden ejecutarse directamente los guiones de prueba de los motores Python:
+```bash
+python3 -I aplicacion/src/test/python/test_redact_python.py
+python3 -I aplicacion/src/test/python/test_redact_sesion.py
+```
 
-Requisitos del entorno Linux de verificación: `ANDROID_HOME=/opt/android-sdk`, plataforma `android-37.0`, `build-tools;37.0.0` y un `local.properties` con `sdk.dir`. Las pruebas de Robolectric descargan un artefacto desde `gcp.mirrors.maven.org`; si tu red restringe hosts, debes permitirlo.
+### Derivados del logotipo
+Si necesitas regenerar los recursos derivados a partir de `recursos_graficos/logo_redact_code_original.jpg` (sin alterar el original):
+```bash
+python3 recursos_graficos/derivar_logo.py
+```
+(Requiere la biblioteca `Pillow`).
 
-## 8. Versión
+---
 
-`versionName` es `2.0` y `versionCode` es 2. Ver `HISTORIAL_DE_VERSIONES.md` para la política de versiones y ramas. Las funciones pendientes y lo no verificado están en `LIMITACIONES_CONOCIDAS.md`, secciones 12 y 13.
+## 7. Problemas conocidos del entorno de compilación
 
-## 9. Integración continua
+- **«Unable to establish loopback connection» en Windows:** sucede cuando el directorio temporal por defecto no admite *sockets* de dominio Unix para el daemon de Gradle. Define antes `JAVA_TOOL_OPTIONS=-Djdk.net.unixdomain.tmpdir=C:\ruta\corta`.
+- **Advertencia sobre `buildPython` de Chaquopy:** si no hay un Python 3.13 en el equipo de compilación, Chaquopy empaqueta los `.py` sin precompilar a *bytecode*. La aplicación funciona con normalidad; solo el primer arranque de Python es ligeramente más lento.
+- **Pruebas de Robolectric sin acceso a internet:** la primera ejecución de Robolectric descarga artefactos `android-all` desde repositorios de Google (`gcp.mirrors.maven.org`).
 
-`.github/workflows/verificacion.yml` ejecuta en GitHub Actions, en cada push a `main` o a una rama de versión (`v2`, `v2.1`, etc.) y en cada pull request, las mismas tareas de la sección 7 (sin generar APK) y publica los informes de pruebas y lint.
+---
 
+## 8. Integración continua
 
-## V2.5: repositorio JitPack
-
-`settings.gradle.kts` añade `https://jitpack.io` restringido al grupo `com.github.termux.termux-app`. Se necesita acceso a `jitpack.io` al resolver dependencias. Tareas de verificación (sin generar paquetes): `:nucleo:compileKotlin`, `:nucleo:compileTestKotlin`, `:aplicacion:compileDebugKotlin`, `:nucleo:test`, `:aplicacion:testDebugUnitTest`, `:aplicacion:lintDebug`. Pruebas de Python de escritorio: `python3 -I aplicacion/src/test/python/test_redact_python.py` y `python3 -I aplicacion/src/test/python/test_redact_sesion.py`. Derivados del logotipo: `python3 recursos_graficos/derivar_logo.py` (requiere Pillow).
+El flujo `.github/workflows/verificacion.yml` en GitHub Actions configura JDK 25, Python 3.13, NDK `28.2.13676358` y CMake `3.31.6` sobre Ubuntu y ejecuta en cada `push` a `main` o ramas `v*` y en cada *pull request*:
+- `:nucleo:test`
+- `:aplicacion:testDebugUnitTest`
+- `:aplicacion:lintDebug`
+- `:aplicacion:assembleRelease` (con `--no-daemon`)
+- Publicación del resumen de pruebas y artefactos de informes.

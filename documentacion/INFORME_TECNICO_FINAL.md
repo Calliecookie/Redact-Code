@@ -1,185 +1,110 @@
-# Informe técnico final — Redact Code v2.0 - Renovacion integral del IDE
-
-Las secciones 1 a 12 documentan V1.0. Las secciones 13 a 17 documentan V2.0. El estado real de V2.0 está en la sección 17.
+# Informe técnico final — Redact Code v3.0
 
 ## 1. Resumen ejecutivo
 
-Redact Code V1.0 es un proyecto Android Studio completo, editable y compilable, escrito en Kotlin con Jetpack Compose, que integra un editor de código especializado, validación real de cinco lenguajes con explicaciones en español, ejecución local de Python y JavaScript, vista previa web, mentor de programación adaptativo con proveedor de IA opcional, retos con evaluación automática, proyectos guiados, perfil de aprendizaje, biblioteca de fragmentos con repetición espaciada SM-2, integración con GitHub, seguridad local y copias de seguridad.
+Redact Code v3.0 («Remasterización y optimización») es un entorno de desarrollo integrado y aprendizaje de programación para Android, desarrollado en Kotlin y Jetpack Compose. Sobre la base funcional de las entregas anteriores, la v3.0 reemplaza por completo la capa visual por el sistema de diseño propio **Cristal**, introduce una navegación adaptable en cinco pestañas, añade un tema claro inspirado en **Solarized Light**, incorpora gestos táctiles avanzados en el editor, integra un asistente local sin conexión a internet (**Redact AI** sobre `llama.cpp`), alinea su terminal nativa a páginas de 16 KB, optimiza la compilación con un perfil de arranque regenerado y separa los instaladores de publicación por arquitectura (`arm64-v8a` y `x86_64`).
 
-**Estado verificado**: el proyecto compila, el código Kotlin de ambos módulos no presenta errores, el empaquetado intermedio (manifiesto, recursos, dex con desugaring, assets de Python y librerías nativas) se completa, y las pruebas automatizadas en la JVM pasan (detalle en `RESULTADOS_DE_PRUEBAS.md`). **La v1.0 no se ejecutó en un dispositivo** (ver `LIMITACIONES_CONOCIDAS.md`).
+**Estado verificado:** el proyecto compila en variantes `debug` y `release` (tanto universal como por arquitectura), supera 577 pruebas automatizadas en la JVM (`:nucleo` y `:aplicacion`), pasa `lintDebug` con 0 errores y 3 avisos menores, y supera 3/3 la prueba de humo automatizada sobre variante optimizada en emulador con conservación de datos al actualizar. Los detalles están en `RESULTADOS_DE_PRUEBAS.md` y `LIMITACIONES_CONOCIDAS.md`.
 
-## 2. Tecnologías
+---
+
+## 2. Tecnologías y versiones verificadas
 
 | Área | Tecnología | Versión |
 |---|---|---|
-| Lenguaje | Kotlin (Kotlin integrado de AGP 9) | 2.4.21 |
-| Construcción | Gradle / Android Gradle Plugin | 9.9.1 / 9.5.1 |
-| UI | Jetpack Compose (BOM) + Material 3 personalizado | 2026.09.00 |
-| Arquitectura | MVVM, StateFlow, Coroutines | 1.11.0 |
-| Inyección | Hilt / AndroidX Hilt | 2.60.1 / 1.4.0 |
-| Persistencia | Room (SQLite) + KSP | 2.8.5 |
-| Preferencias | DataStore | 1.3.0 |
-| Tareas | WorkManager | 2.12.0 |
-| Serialización | Kotlinx Serialization | 1.13.0 |
-| Red | Retrofit / OkHttp | 3.0.0 / 5.5.1 |
-| Editor | Sora Editor | 0.24.7 |
-| Python | Chaquopy (licencia MIT desde la v15; compatibilidad con AGP 9.5 verificada en su tabla de versiones) | 17.2.0, Python 3.13 |
-| JavaScript | Acorn (parser) · AndroidX JavaScriptEngine (V8 aislado) · Rhino (respaldo) | 8.19.0 · 1.1.1 · 1.9.2 |
-| HTML | jsoup | 1.24.1 |
-| Web | WebView + AndroidX WebKit (`WebViewAssetLoader`) | 1.18.0 |
-| Seguridad | Android Keystore (AES-GCM), PBKDF2, AndroidX Biometric | 1.1.0 |
-| IA externa opcional | SDK oficial `anthropic-java` (modelo predeterminado `claude-opus-5-5`) | 3.8.0 |
-| Pruebas | JUnit 4, Robolectric, Compose UI Test, MockWebServer | 4.13.2 / 4.17 |
+| Lenguaje | Kotlin (integrado de AGP 9) | `2.4.21` |
+| Construcción | Gradle / Android Gradle Plugin / KSP | `9.9.1` / `9.5.2` / `2.3.13` |
+| SDK Android | `compileSdk` / `targetSdk` / `minSdk` | `37` / `36` / `26` (Android 8.0+) |
+| NDK / CMake | NDK / CMake (alineación 16 KB) | `28.2.13676358` / `3.31.6` |
+| Interfaz | Jetpack Compose (BOM) + Sistema **Cristal** propio | `2026.09.00` (sin Material 3) |
+| Arquitectura | MVVM, `StateFlow`, Kotlin Coroutines, Navigation Compose | `1.11.0` / `2.10.2` |
+| Inyección | Dagger Hilt / AndroidX Hilt | `2.60.1` / `1.4.0` |
+| Persistencia | Room (SQLite) / DataStore Preferences | `2.8.5` / `1.3.0` |
+| Tareas y serialización | WorkManager / Kotlinx Serialization | `2.12.0` / `1.13.0` |
+| Red | Retrofit / OkHttp | `3.0.0` / `5.5.1` |
+| Editor | Sora Editor (`io.github.rosemoe:editor`) | `0.24.7` |
+| Python | Chaquopy + CPython | `17.2.0` / Python `3.13` |
+| JavaScript | Acorn (parser) · AndroidX `JavaScriptEngine` (V8 aislado) · Rhino (respaldo) | `8.19.0` · `1.1.1` · `1.9.2` |
+| HTML y Web | jsoup · AndroidX WebKit (`WebViewAssetLoader`) | `1.24.1` · `1.18.0` |
+| Terminal PTY | Termux `terminal-emulator` y `terminal-view` (`libtermux.so` 16 KB) | `0.118.1` |
+| IA local (Redact AI) | `llamacpp-kotlin` (`io.github.ljcamargo`) + `llama.cpp` | `0.4.0` |
+| IA externa opcional | SDK oficial `anthropic-java` / cliente compatible OpenAI | `3.8.0` |
+| Seguridad | Android Keystore (AES-256-GCM), PBKDF2, AndroidX Biometric | `1.1.0` |
+| Optimización y perfiles | ProfileInstaller · Macrobenchmark · Baseline Profile | `1.4.1` · `1.5.0` · `1.5.0` |
+| Pruebas | JUnit 4 · Robolectric · Compose UI Test · MockWebServer | `4.13.2` · `4.17` |
 
-Se eligieron las versiones estables más recientes publicadas en los repositorios oficiales al momento del desarrollo. `compileSdk` es 37 porque varias librerías AndroidX lo exigen; `targetSdk` 36 y `minSdk` 26 (Android 8.0).
+---
 
-## 3. Arquitectura
+## 3. Arquitectura y diseño visual
 
-Ver `ARQUITECTURA_DEL_SISTEMA.md`. En resumen: módulo `:nucleo` (Kotlin/JVM puro y reutilizable en escritorio) y módulo `:aplicacion` (Android), con MVVM, repositorios, servicios de dominio e infraestructura separada. Toda la nomenclatura interna está en español sin tildes; se conservan en su idioma original los nombres de tecnologías y APIs. El código fuente no contiene comentarios: la documentación está en esta carpeta.
+Véase `ARQUITECTURA_DEL_SISTEMA.md` para el mapa completo de paquetes y flujos. En síntesis:
+
+- **Tres módulos Gradle:** `:nucleo` (Kotlin/JVM puro), `:aplicacion` (Android/Compose) y `:perfiles` (Macrobenchmark y Baseline Profile).
+- **Sistema de diseño Cristal (`base/diseno`):** elimina la dependencia de Material 3 y unifica todas las pantallas bajo `TemaRedact`. Incluye desenfoque en tiempo real con `GraphicsLayer` y `BlurEffect` en Android 12+ (respaldo translúcido en versiones anteriores o dispositivos con poca RAM), luces de fondo ambientales, resortes de movimiento continuo (`MovimientoRedact`), formas continuas, vibración háptica y frecuencia de pantalla configurable.
+- **Tema oscuro y tema claro Solarized:** paleta oscura (`#05070B`) y paleta clara cálida inspirada en **Solarized Light** (`#FDF6E3`, texto `#073642`, sintaxis y paleta ANSI adaptadas), ambas con variantes de alto contraste y verificadas con pruebas automáticas de contraste WCAG 2.2 AA (`TemaContrasteTest`, `PaletaSolarizedTest`, `PaletaAnsiSolarizedTest`).
+- **Navegación adaptable:** cinco pestañas principales (**Inicio**, **Proyectos**, **Aprender**, **Práctica**, **Más**) con barra flotante tipo cápsula en teléfono y riel lateral desde `600 dp`, mediante rutas tipadas `@Serializable`.
+
+---
 
 ## 4. Módulos funcionales implementados
 
-| Módulo | Implementación |
+| Módulo | Implementación en v3.0 |
 |---|---|
-| Bienvenida y perfil | Pantalla de inicio (*splash*) con el logo oficial, presentación de 4 diapositivas, perfil local (nombre, nivel, lenguajes), tema, PIN opcional, biometría si está disponible, recordatorios. Sin registro en línea. |
-| Inicio | Saludo, continuar último archivo, accesos rápidos, racha, minutos de hoy vs. objetivo, gráfico semanal, retos recomendados, repasos pendientes, proyectos recientes. |
-| Explorador | Crear proyectos (4 plantillas), archivos y carpetas; renombrar, eliminar, mover, abrir, guardar, buscar (nombre y contenido), ordenar, mostrar/ocultar extensiones; varios proyectos. Almacenamiento privado con validación de rutas. |
-| Editor | Sora Editor con pestañas, números de línea, resaltado propio para 5 lenguajes + texto, cursor, selección, indentación inteligente, autocompletado, deshacer/rehacer por pestaña, buscar y reemplazar (mayúsculas y palabra completa), guardado atómico, indicador de cambios, diagnósticos subrayados, desplazamiento horizontal/vertical, zoom, barra de símbolos (`{ } ( ) [ ] < > ; : = " ' . , _` y Tab) y cierre automático configurable. |
-| Validación | Validadores reales asíncronos con *debounce* de 400 ms y explicaciones locales (sección 5). |
-| Ejecución | Python (Chaquopy) con salida, errores, excepción, línea, duración, estado, entrada para `input()`, límite de tiempo y cancelación; JavaScript en V8 aislado o Rhino; vista previa web con recarga, consola y alternancia editor/vista previa. |
-| Mentor | 8 tipos de solicitud, adaptación por nivel, errores recurrentes y conceptos pendientes, corrección automática verificable, catálogo de 15 conceptos, ejercicios recomendados; proveedor externo opcional desacoplado. |
-| Perfil de aprendizaje y mapa de errores | Registro real de errores (editor, ejecución, retos), intentos y actividad; cálculo de dominio por categoría, dificultades, nivel sugerido, lenguajes usados, evolución semanal y recomendaciones. |
-| Proyectos guiados | 8 proyectos por niveles con objetivo, descripción, requisitos, archivos iniciales, pasos, pistas, pruebas reales (funciones, selectores HTML, reglas CSS) y resultado esperado. |
-| Práctica y retos | 29 retos (17 Python, 12 JavaScript) en 10 categorías y 3 dificultades, código inicial, editor integrado, pruebas visibles y ocultas, evaluación, historial, borrador guardado, pistas e importación JSON. |
-| Fragmentos y repaso | Crear, editar, eliminar, buscar, filtrar por lenguaje y etiqueta, copiar, abrir en el editor; SM-2 con historial y próxima fecha; recordatorio diario con WorkManager. |
-| Gamificación | Racha diaria, mejor racha, minutos de práctica (solo cuenta tiempo con edición reciente), retos resueltos, actividad semanal, historial y objetivos personales editables. Diseño sobrio. |
-| Revisor de código | Duplicados, variables no usadas, funciones complejas/largas, muchos parámetros, anidamiento, malas prácticas por lenguaje y riesgos conocidos (`eval`, `innerHTML`, `document.write`, `os.system`, `pickle`, `target=_blank`), con ejemplos de refactorización y separación entre errores confirmados y advertencias. |
-| GitHub | Conectar con token, listar repositorios y ramas, navegar y descargar archivos, publicar cambios creando commits con control de conflictos por SHA. Cliente preparado para *pull requests*. |
-| Ajustes | Tema, tamaño de texto, tipografía y tamaño del editor, escritura, animaciones, alto contraste, perfil, PIN/biometría, IA, recordatorios, copias de seguridad, privacidad, versión, licencias y borrado total. |
+| **Bienvenida y bloqueo** | Presentación de 4 diapositivas con animación de entrada de marca, perfil inicial local, PIN de 4–8 dígitos, biometría si está disponible y bloqueo progresivo tras 5 fallos persistente al reiniciar. |
+| **Inicio** | Saludo, tarjeta de continuación del último archivo, accesos rápidos, racha diaria, minutos del día frente a objetivo, gráfico semanal, retos recomendados, repasos pendientes y proyectos recientes. |
+| **Proyectos y explorador** | Plantillas (Python, Web, JS, Vacío), importación `.zip`, acciones CRUD en explorador, ordenamiento, comparación de archivos y eliminación integral (carpeta, entorno `pip`, puente y chat de Redact AI). |
+| **Espacio de trabajo y editor** | Sora Editor 0.24.7 con pestañas independientes, resaltado propio para 5 lenguajes + texto, autocompletado, formateo (JSON/CSS/HTML), búsqueda/reemplazo global, paleta de comandos (`>`, `@`, `:`), comparación de diferencias (Myers) y barra de estado interactiva. |
+| **Gestos del editor** | Teclado inteligente por inactividad con píldora **«Seguir escribiendo»**, arrastre táctil de texto con doble toque y mantener (alternancia Mover/Copiar y ajuste automático de sangría), barra de símbolos como *joystick* con extensión de selección a dos dedos, y barra flotante de **selección inteligente** por niveles. Configurables en **Ajustes › Teclado y gestos**. |
+| **Validación y revisión** | Validación asíncrona (debounce 400 ms) con 83 explicaciones detalladas en español, correcciones automáticas verificadas y revisor heurístico de calidad y seguridad. |
+| **Ejecución, terminal y depuración** | Python 3.13 (Chaquopy), JavaScript en V8 aislado o Rhino, vista previa web aislada en `WebView`, terminal PTY con hasta 8 sesiones y vista dividida, puente (`python`, `node`, `git`, `pip`, `npm`, `redact`) y depurador Python sobre `bdb` con `input()` interactivo. |
+| **Redact AI (local)** | Importación segura de modelos `.gguf` (recomendado `Qwen2.5-Coder 1,5 B Instruct Q4_K_M`), gestión de RAM e inactividad (`GestorModeloLocal`), filtro de alcance de programación, ventana de 2 048 tokens con contador visual y `/compactar`, escritura directa en editor con deshacer, memoria persistente por proyecto y aviso «Puede equivocarse; verifícalo». |
+| **Agentes externos y Antigravity** | Proveedores opcionales Claude (Anthropic) y compatible con OpenAI con consentimiento explícito, permisos granulares, revisión de diferencias por bloques, propuesta de comandos con clasificación de riesgo y acceso validado al panel web de Google Antigravity. |
+| **Aprendizaje y práctica** | 8 proyectos guiados verificables, 29 retos en Python/JS con pruebas visibles/ocultas e importación JSON, mentor adaptativo, biblioteca de fragmentos SM-2 y estadísticas reales de progreso. |
+| **GitHub y control local** | Repositorio local en `.redact/`, sincronización de tres vías (`Traer`/`Publicar`), clonación por *zipball* y publicación por archivo con verificación SHA. |
+| **Extensiones y ajustes** | Extensiones declarativas (`.json`, `.vsix`, Open VSX) limitadas a fragmentos y temas; **18 secciones** de ajustes en 5 grupos con buscador y visor integrado de **Licencias de terceros**. |
 
-## 5. Validación y explicaciones
+---
 
-| Lenguaje | Herramienta | Tipo |
+## 5. Validación y formato de retos
+
+| Lenguaje | Analizador | Alcance |
 |---|---|---|
-| Python | `compile()` de CPython 3.13 (Chaquopy) + `SyntaxWarning` | Parser oficial |
-| JavaScript | Acorn 8.19 (ECMAScript 2025, *script* y *module*) | Parser completo |
-| HTML | jsoup (tokenizador y constructor de árbol HTML5) + revisión de cierres por rango de origen | Parser HTML5 |
-| CSS | Analizador propio (CSS Syntax Level 3) | Parser |
-| JSON | Analizador propio (RFC 8259) | Parser |
+| Python | `compile()` de CPython 3.13 + `SyntaxWarning` | Parser oficial |
+| JavaScript | Acorn 8.19 sobre V8 aislado o Rhino | Parser ECMAScript completo |
+| HTML | jsoup + validación de cierres | Parser HTML5 |
+| CSS | Analizador propio (CSS Syntax Level 3) | Parser propio con posiciones exactas |
+| JSON | Analizador propio (RFC 8259) | Parser descendente recursivo |
 
-No se usan expresiones regulares como sustituto de análisis. El catálogo local `explicaciones_errores.json` contiene **83 explicaciones** (JSON 15; Python 28: 17 de sintaxis, 1 advertencia y 10 de ejecución; JavaScript 19: 15 de sintaxis y 4 de ejecución; HTML 9; CSS 11; 1 genérica). Cada diagnóstico muestra lenguaje, línea, columna, tipo, código, título, explicación, causa probable, ejemplo incorrecto, ejemplo corregido y recomendación.
+El catálogo `explicaciones_errores.json` reúne **83 explicaciones** en español con causa probable, ejemplo incorrecto, ejemplo corregido y recomendación. El formato importable de retos `redactcode.retos` v1 valida estructura, unicidad, lenguaje, presencia de pruebas y firma de función inicial.
 
-## 6. Formato de retos importables (`redactcode.retos` v1)
+---
 
-```json
-{
-  "formato": "redactcode.retos",
-  "version": 1,
-  "nombre": "Mi paquete",
-  "retos": [{
-    "id": "identificador-unico",
-    "titulo": "Título",
-    "categoria": "BUCLES",
-    "dificultad": "basico | intermedio | avanzado",
-    "lenguaje": "python | javascript",
-    "enunciado": "Texto del enunciado",
-    "codigoInicial": "def funcion(x):\n    pass\n",
-    "funcion": "funcion",
-    "pruebas": [{ "entrada": [1, 2], "esperado": 3, "descripcion": "", "oculto": false }],
-    "pistas": ["Pista 1"],
-    "conceptos": ["bucles"],
-    "minutosEstimados": 10
-  }]
-}
-```
+## 6. Base de datos, seguridad y licencias
 
-Se validan el formato, la versión, el lenguaje, el nombre de la función, que exista al menos una prueba, que el código inicial declare la función y que no haya identificadores repetidos. Los retos que coinciden con el catálogo oficial se omiten.
+- **Base de datos Room:** 12 entidades (`perfil`, `proyecto`, `archivo`, `fragmento_codigo`, `repaso`, `historial_repaso`, `reto`, `intento_reto`, `actividad_diaria`, `registro_error`, `perfil_aprendizaje`, `preferencia`), DAOs reactivos con `Flow` y esquemas exportados en `aplicacion/esquemas/`.
+- **Seguridad y robustez de almacenamiento:**
+  - `allowBackup="false"`, tráfico en texto plano bloqueado (salvo `localhost`, `127.0.0.1` y `10.0.2.2` para pruebas locales), credenciales cifradas con AES-256-GCM en Android Keystore y PIN derivado con PBKDF2-HMAC-SHA256 (60 000 iteraciones) y bloqueo progresivo persistente cifrado.
+  - Protección contra *path traversal* y *zip-slip*, guardado atómico mediante archivo temporal y `Files.move` con `ATOMIC_MOVE` (con respaldo `REPLACE_EXISTING`), y limpieza completa de conversaciones locales, entornos `pip` y carpetas puente al eliminar un proyecto.
+  - En cuanto a ejecución local, Python corre dentro del proceso de la aplicación (ver `LIMITACIONES_CONOCIDAS.md`, sección 3).
+- **Licencias y R8:**
+  - Redact Code es software propietario (`LICENSE`). Las dependencias conservan sus propias licencias documentadas en `NOTICE` y consultables dentro de la app en **Ajustes › Acerca de › Licencias de terceros** (`NOTICE`, Apache-2.0, MIT, LGPL-2.1, MPL-2.0, OFL-1.1, PSF).
+  - `aplicacion/proguard-rules.pro` conserva las clases de Sora Editor (`io.github.rosemoe.**`), Rhino y `llamacpp-kotlin` para mantener intactos sus contratos y cumplimiento LGPL-2.1/MPL-2.0 sin afectar notablemente el tamaño de los `.dex`.
 
-## 7. Base de datos
+---
 
-Room sobre SQLite con 12 entidades (Perfil, Proyecto, Archivo, FragmentoCodigo, Repaso, HistorialRepaso, Reto, IntentoReto, ActividadDiaria, RegistroError, PerfilAprendizaje, Preferencia), DAOs con `Flow`, relaciones (`@Relation`) y claves foráneas en cascada, índices, esquema exportado (`aplicacion/esquemas/.../1.json`) y punto de registro de migraciones. Los datos iniciales (catálogo de retos) se sincronizan al iniciar sin perder el progreso. El contenido de los archivos vive en el almacenamiento privado; la base guarda metadatos. Toda escritura es persistente al cerrar la aplicación (Room y escritura atómica de archivos).
+## 7. Decisiones técnicas relevantes de la v3.0
 
-## 8. Seguridad
+1. **Sistema Cristal propio sin Material 3:** elimina sobrecarga visual y dependencias rígidas de diseño, permitiendo desenfoque selectivo con respaldo en dispositivos antiguos y un control uniforme de contraste AA y movimiento.
+2. **Motor `llama.cpp` desacoplado (`MotorLocal`):** mantiene el núcleo libre de dependencias nativas de IA y gestiona la memoria RAM con liberación automática por inactividad o presión del sistema.
+3. **Arquitectura pura de gestos en `:nucleo/edicion`:** el movimiento/copia de texto, el ajuste de sangría y la jerarquía de selección inteligente residen en funciones puras sin Android, permitiendo probar todos los casos de borde en milisegundos dentro de la JVM.
+4. **Alineación a 16 KB de `libtermux.so`:** compilación directa desde código fuente mediante NDK `28.2.13676358` y CMake `3.31.6` con `-Wl,-z,max-page-size=16384`.
+5. **APK separados por ABI mediante `-PabiPublicacion`:** evita entregar bibliotecas nativas de `x86_64` en teléfonos `arm64-v8a`, reduciendo el APK de teléfonos a ~61,8 MB frente a ~90,8 MB del paquete combinado.
+6. **Panel web de Google Antigravity:** como no existe una API o SDK público documentado para integrar proyectos externamente con Antigravity, se mantuvo el acceso validado al panel web en el navegador del teléfono. El dominio oficial no pudo consultarse durante la verificación automatizada, por lo que su prueba de extremo a extremo depende del equipo del usuario.
 
-- Datos en almacenamiento privado; `allowBackup=false` y reglas de extracción que excluyen todo de la nube.
-- Credenciales (token de GitHub, clave de IA, PIN) cifradas con AES-256-GCM cuya clave reside en Android Keystore; nunca en texto plano ni incluidas en el código.
-- PIN derivado con PBKDF2-HMAC-SHA256 (60 000 iteraciones, sal de 16 bytes), comparación en tiempo constante y bloqueo progresivo tras 5 intentos.
-- Validación de nombres, extensiones y rutas (bloqueo de *path traversal*), límite de 2 MB por archivo abierto, protección *zip-slip* y límites de tamaño al importar copias.
-- Tráfico en texto plano deshabilitado (`network_security_config`).
-- El código del usuario solo sale del dispositivo si el usuario conecta GitHub y publica, o activa un proveedor de IA con consentimiento explícito.
-- WebView sin acceso a archivos/contenido, con contenido mixto prohibido y navegación externa bloqueada.
-- Los riesgos de ejecutar código arbitrario están documentados en `LIMITACIONES_CONOCIDAS.md` (Python no está aislado).
+---
 
-## 9. Decisiones técnicas relevantes
+## 8. Pruebas, compilación y estado final
 
-1. **Sora Editor** en lugar de un `TextField`: componente especializado con rendimiento y funciones de editor real.
-2. **Acorn en lugar de Rhino como parser**: una sonda inicial demostró que el parser de Rhino 1.9.2 rechaza `class`, `async` y `for…of` con `const`; Acorn acepta ECMAScript moderno completo y se ejecuta en V8 (aislado) o en Rhino.
-3. **`JavaScriptSandbox` como motor principal**: ejecuta JavaScript en un proceso aislado, con terminación real por tiempo; Rhino queda como respaldo verificable en la JVM.
-4. **Analizadores propios para JSON y CSS**: dan posiciones exactas y códigos de error específicos sin dependencias adicionales.
-5. **Sin paquetes PyPI**: la revisión de Python usa `ast` y `symtable` de la biblioteca estándar, evitando dependencias y la necesidad de `buildPython` para `pip`.
-6. **SDK oficial de Anthropic** para el proveedor externo; el resto de la app depende solo de la interfaz `ProveedorIA`.
-7. **Iconos desde el logo original**: el ícono adaptativo y la pantalla de inicio (*splash*) usan la imagen oficial completa escalada, con un fondo del mismo tono; la bienvenida y el bloqueo usan un recorte de la baldosa del logo. No se rediseñó ni se recoloreó. El logo original se conserva en `recursos_graficos/`. La notificación usa un ícono vectorial neutro (símbolo de código), porque Android exige íconos monocromos para notificaciones.
-
-## 10. Pruebas
-
-Resumen: 38 pruebas en `:nucleo` (JUnit) y 15 en `:aplicacion` (Robolectric y Compose UI Test), todas superadas, más compilación completa y empaquetado intermedio sin APK. Las pruebas detectaron y permitieron corregir dos errores reales del resaltado de sintaxis (un bucle infinito y un acceso fuera de rango). Detalle en `RESULTADOS_DE_PRUEBAS.md`.
-
-## 11. Limitaciones
-
-Ver `LIMITACIONES_CONOCIDAS.md`. Las principales: sin ejecución en dispositivo durante el desarrollo, Python sin aislamiento, rendimiento de validación JavaScript en Android no medido, IA y GitHub no probados contra servicios reales por falta de credenciales, autenticación de GitHub por token (sin OAuth) y licencia LGPL de Sora Editor a revisar para distribución comercial.
-
-## 12. Preparación para la fase PC
-
-Interfaces en `pe.redactcode.nucleo.escritorio` (descubrimiento y emparejamiento, sincronización por instantáneas SHA-256, ejecución remota de Java/C/C++/Python/JavaScript/Kotlin, terminal y transferencia de archivos) y todo el dominio reutilizable en `:nucleo`. Ninguna función de PC aparece en la interfaz de V1.0.
-
-## 13. Alcance de V2.0 y trabajo realizado
-
-V2.0 evoluciona V1.0 hacia un IDE móvil inspirado en VS Code sin reconstruir el proyecto ni eliminar funciones: se conservaron los validadores, el mentor, los retos, los proyectos guiados, los fragmentos, la ejecución y la seguridad.
-
-| Área | Implementación |
-|---|---|
-| Interfaz | Espacio de trabajo con barra de actividad, explorador con acciones, pestañas, búsqueda global, control de código, agente, extensiones, panel inferior (problemas, salida, terminal, consola, revisión, vista previa), paleta de comandos, paneles plegables y diseño adaptable (cajón en teléfono, paneles fijos y riel en tableta). Pantalla de inicio reorganizada en bloques de trabajo y aprendizaje. |
-| Diseño | Tokens de color centralizados, temas oscuro (predeterminado) y claro renovados, alto contraste, colores semánticos y de sintaxis, contraste AA verificado por prueba automática, JetBrains Mono para código, escala de texto que respeta Android. Logo sin modificar. Animaciones de paneles, pestañas y actividad que se desactivan por ajuste. |
-| Ajustes | 16 secciones con más de 50 opciones persistentes, todas consumidas por alguna función. |
-| Editor | Búsqueda y reemplazo (archivo y proyecto), formateo (JSON, CSS y HTML reales), fragmentos con cursor, símbolos y navegación, duplicar y mover línea, comentar, comparación de archivos, guardado automático y recarga desde disco. |
-| Ejecución | Terminal de shell, consola JavaScript, consola Python con sesión, vista previa WebView y ejecución existentes. |
-| GitHub | Importar ZIP, clonar, control de versiones local con ramas, sincronización con commits de varios archivos, historial y diferencias. |
-| IA | Agente de código con proveedores Claude y compatible con OpenAI, permisos, revisión de diferencias y aceptación por archivo o bloque. |
-| Extensiones | Sistema declarativo seguro (sin ejecución de código), catálogo Open VSX, instalación, activación y desinstalación. |
-
-## 14. Investigaciones
-
-### 14.1 Google Antigravity (conexión mediante PC o servicio remoto)
-
-Conclusión: no hay integración de datos; se implementó un acceso al panel web de control remoto, que queda pendiente de probar con tu PC y tu cuenta. Hallazgos (búsqueda web del 14 de noviembre de 2026; las fuentes de terceros no se verificaron contra Google):
-
-- La documentación oficial de [Remote Control](https://antigravity.google/docs/remote-control.md) describe un proceso en segundo plano (`agy remote-control start`) accesible desde el navegador mientras la computadora anfitriona esté encendida.
-- Un [análisis de terceros](https://www.productcompass.pm/p/antigravity-remote-control) indica que cubre sesiones de la aplicación y la CLI de Antigravity y no los agentes de otros proveedores.
-- Varios hilos del [foro de Google](https://discuss.ai.google.dev/t/antigravity-2-0-remote-ssh-solution/187327) informan problemas del Agent Manager con proyectos remotos por SSH.
-- No encontré una API o SDK público documentado para controlar Antigravity desde otra aplicación.
-
-Viabilidad: una integración programática directa no es viable sin API documentada. La vía del panel web sí lo es: según la [documentación oficial](https://antigravity.google/docs/remote-control/) y [guías de terceros](https://agentsroom.dev/blog/antigravity-remote-control-from-your-phone), el panel se abre en cualquier navegador, incluido el del teléfono, con la misma cuenta de Google que la PC, y puede instalarse como aplicación web para recibir notificaciones.
-
-**Prueba de la vía del panel web**: se implementó un acceso validado que abre el panel en el navegador del teléfono (sección 12.6 de `LIMITACIONES_CONOCIDAS.md`). No se pudo abrir el panel real ni leer la documentación directamente; la prueba de extremo a extremo requiere tu PC con el control remoto activo y tu cuenta de Google.
-
-### 14.2 Extensiones de VS Code
-
-Se adoptó un modelo **declarativo y acotado**: leer de un `.vsix` solo fragmentos y temas (datos), sin ejecutar su código. Una compatibilidad amplia exigiría implementar la API de extensiones de VS Code y un entorno de ejecución de JavaScript, lo que no es viable ni seguro en esta versión; **no se promete compatibilidad universal**. Sobre el origen de los paquetes, según [fuentes secundarias](https://en.wikipedia.org/wiki/Open_VSX), el Marketplace de Visual Studio limita su uso a productos de Microsoft y [Open VSX](https://www.eclipse.org/community/eclipse_newsletter/2020/march/1.php) es una alternativa abierta, por lo que el catálogo integrado usa Open VSX. Las licencias de cada extensión las define su autor.
-
-## 15. Revisión de licencias de V2.0
-
-V2.0 **no añade dependencias**: `libs.versions.toml` y los `build.gradle.kts` no cambiaron salvo `versionCode` y `versionName`. Las licencias de la sección 9 y de `LIMITACIONES_CONOCIDAS.md` (sección 10) siguen siendo las vigentes. Open VSX es un servicio consultado por red, no se redistribuye ningún contenido suyo. Los fragmentos integrados (`FragmentosBase`) son de autoría propia.
-
-## 16. Decisiones técnicas de V2.0
-
-1. **Control de versiones propio** en lugar de incorporar una biblioteca de Git: evita una dependencia pesada (la implementación en Java sin acceso a procesos de Git es voluminosa) y permite usar la API Git Data de GitHub para commits de varios archivos. Los blobs usan SHA-1 de Git para comparar con el árbol remoto; el costo es que no es compatible con repositorios Git reales.
-2. **Fusión de tres vías por archivo** al traer, sin fusión de contenido: es predecible y nunca pierde cambios, a costa de pedir resolución manual.
-3. **Agente con JSON de archivos completos** en lugar de parches: el modelo falla menos y las diferencias se calculan localmente con el algoritmo de Myers, así que el usuario ve exactamente lo que se aplicaría.
-4. **Tokens de color únicos** y una prueba de contraste: evita que cada pantalla elija colores propios.
-5. **Comandos como fuente única** del menú y de la paleta.
-6. **Manifiestos normalizados** para extensiones: lo que se instala deja de depender del formato original.
-7. **Correcciones halladas con lint y pruebas**: `InputStream.readNBytes` (API 33) fallaría en Android 8 a 12; se reemplazó por una lectura acotada propia. `listarArchivos` y la búsqueda antigua recorrían carpetas ocultas, lo que habría expuesto `.redact/` en la paleta, en las copias y en el contexto enviado a la IA; ahora las omiten.
-
-## 17. Estado real de V2.0
-
-**v2.0** (rama `v2`, etiqueta `v2.0`). Compilación, lint (0 errores, 4 avisos) y pruebas automáticas superadas (ver `RESULTADOS_DE_PRUEBAS.md`). **Sin ninguna prueba en dispositivo.** Pendientes principales: multicursor, pliegues, formateadores reales de Python y JavaScript, resolución de conflictos y fusión de ramas, prueba real del panel de Antigravity y verificación de GitHub, Open VSX y proveedores de IA contra servicios reales.
+- **Pruebas JVM:** 577 pruebas automatizadas (108 en `:nucleo`, 469 en `:aplicacion`) sin fallos ni errores; `lintDebug` con 0 errores y 3 avisos menores.
+- **Compilación y emulador:** `assembleDebug` y `assembleRelease` exitosos (`arm64-v8a`: 61 827 199 B; `x86_64`: 40 549 186 B; combinado: 90 833 778 B), perfil de arranque actualizado (`baseline.prof` 17 218 B) y prueba de humo 3/3 en emulador.
+- **Estado:** lista para validación final directa en teléfono físico (`arm64-v8a`) antes de publicar la etiqueta `v3.0`.

@@ -103,7 +103,7 @@ class InstaladorPip(
         cliente.newCall(peticion).execute().use { r ->
             if (r.code == 404) throw ErrorPip("No existe el paquete en el índice: ${url.substringAfterLast("/pypi/").substringBefore("/json")}")
             if (!r.isSuccessful) throw ErrorPip("El índice respondió ${r.code}")
-            return r.body?.string().orEmpty()
+            return r.body.string()
         }
     }
 
@@ -181,7 +181,7 @@ class InstaladorPip(
                 var total = 0L
                 cliente.newCall(Request.Builder().url(rueda.url).build()).execute().use { r ->
                     if (!r.isSuccessful) throw ErrorPip("No se pudo descargar ${rueda.filename}: ${r.code}")
-                    val cuerpo = r.body ?: throw ErrorPip("Respuesta vacía")
+                    val cuerpo = r.body
                     temporal.outputStream().use { salida ->
                         cuerpo.byteStream().use { entrada ->
                             val buffer = ByteArray(16 * 1024)

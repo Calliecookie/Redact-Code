@@ -7,7 +7,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.dp
@@ -25,11 +25,11 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import pe.redactcode.aplicacion.datos.PlantillaProyecto
-import pe.redactcode.aplicacion.datos.ProveedorAnthropic
 import pe.redactcode.aplicacion.datos.RepositorioGitHub
 import pe.redactcode.aplicacion.datos.RepositorioProyectos
 import pe.redactcode.aplicacion.datos.ServicioCodigo
-import pe.redactcode.aplicacion.funcionalidades.espacio.TerminalViewModel
+import pe.redactcode.aplicacion.datos.asistente.ProveedorAsistenteAnthropic
+import pe.redactcode.aplicacion.funcionalidades.terminal.TerminalViewModel
 import pe.redactcode.aplicacion.funcionalidades.terminal.EstadoSesion
 import pe.redactcode.aplicacion.funcionalidades.terminal.GestorSesionesTerminal
 import pe.redactcode.aplicacion.funcionalidades.terminal.LimitesFuente
@@ -40,16 +40,16 @@ import pe.redactcode.aplicacion.funcionalidades.terminal.ScriptTerminal
 import pe.redactcode.aplicacion.funcionalidades.terminal.ServicioPuenteTerminal
 import pe.redactcode.aplicacion.funcionalidades.terminal.SesionPty
 import pe.redactcode.aplicacion.funcionalidades.terminal.VistaTerminal
-import pe.redactcode.aplicacion.nucleo.archivos.GestorArchivos
-import pe.redactcode.aplicacion.nucleo.base_datos.BaseDatosRedactCode
-import pe.redactcode.aplicacion.nucleo.diseno.TemaRedactCode
-import pe.redactcode.aplicacion.nucleo.diseno.tokensPara
-import pe.redactcode.aplicacion.nucleo.ejecucion.MotorJavaScriptCompuesto
-import pe.redactcode.aplicacion.nucleo.ejecucion.MotorJavaScriptSandbox
-import pe.redactcode.aplicacion.nucleo.ejecucion.PuentePython
-import pe.redactcode.aplicacion.nucleo.preferencias.RepositorioPreferencias
-import pe.redactcode.aplicacion.nucleo.seguridad.AlmacenCredenciales
-import pe.redactcode.aplicacion.nucleo.seguridad.CifradorKeystore
+import pe.redactcode.aplicacion.base.archivos.GestorArchivos
+import pe.redactcode.aplicacion.base.base_datos.BaseDatosRedactCode
+import pe.redactcode.aplicacion.base.diseno.PaletaRedact
+import pe.redactcode.aplicacion.base.diseno.TemaRedact
+import pe.redactcode.aplicacion.base.ejecucion.MotorJavaScriptCompuesto
+import pe.redactcode.aplicacion.base.ejecucion.MotorJavaScriptSandbox
+import pe.redactcode.aplicacion.base.ejecucion.PuentePython
+import pe.redactcode.aplicacion.base.preferencias.RepositorioPreferencias
+import pe.redactcode.aplicacion.base.seguridad.AlmacenCredenciales
+import pe.redactcode.aplicacion.base.seguridad.CifradorKeystore
 import pe.redactcode.nucleo.github.ClienteGitHub
 import pe.redactcode.nucleo.javascript.MotorRhino
 import pe.redactcode.nucleo.javascript.ServicioJavaScript
@@ -64,14 +64,14 @@ class TerminalProfesionalTest {
     private fun contraste(a: Color, b: Color): Double {
         val la = a.luminance() + 0.05
         val lb = b.luminance() + 0.05
-        return (maxOf(la, lb) / minOf(la, lb)).toDouble()
+        return maxOf(la, lb) / minOf(la, lb)
     }
 
     @Test
     fun paletaAnsiCumpleContrasteSobreElFondo() {
         val fallos = mutableListOf<String>()
         for (oscuro in listOf(true, false)) for (alto in listOf(false, true)) {
-            val paleta = PaletaAnsi.crear(tokensPara(oscuro, alto))
+            val paleta = PaletaAnsi.crear(PaletaRedact.para(oscuro, alto))
             assertEquals(16, paleta.ansi.size)
             if (contraste(paleta.frente, paleta.fondo) < 4.5) fallos += "frente oscuro=$oscuro alto=$alto"
             if (contraste(paleta.cursor, paleta.fondo) < 3.0) fallos += "cursor oscuro=$oscuro alto=$alto"
@@ -86,7 +86,7 @@ class TerminalProfesionalTest {
 
     @Test
     fun propiedadesContienenLosDieciseisColores() {
-        val p = PaletaAnsi.aPropiedades(PaletaAnsi.crear(tokensPara(true, false)))
+        val p = PaletaAnsi.aPropiedades(PaletaAnsi.crear(PaletaRedact.para(true, false)))
         assertEquals(16, (0..15).count { p.getProperty("color$it") != null })
         assertTrue(p.getProperty("background").startsWith("#"))
     }
@@ -134,7 +134,7 @@ class TerminalProfesionalTest {
         var raiz: android.view.View? = null
         compose.setContent {
             raiz = androidx.compose.ui.platform.LocalView.current
-            TemaRedactCode {
+            TemaRedact(oscuro = true, animaciones = false) {
                 VistaTerminal(
                     sesion = sesion,
                     modificadores = ModificadoresTeclas(),
@@ -167,7 +167,7 @@ class TerminalProfesionalTest {
         val preferencias = RepositorioPreferencias(contexto)
         val credenciales = AlmacenCredenciales(contexto, CifradorKeystore())
         val motor = MotorJavaScriptCompuesto(MotorJavaScriptSandbox(contexto), MotorRhino())
-        val servicio = ServicioCodigo(PuentePython(contexto), ServicioJavaScript(motor, motor), ProveedorAnthropic(credenciales, preferencias))
+        val servicio = ServicioCodigo(PuentePython(contexto), ServicioJavaScript(motor, motor), ProveedorAsistenteAnthropic(credenciales, preferencias))
         val clienteGitHub = ClienteGitHub({ null })
         val repoGitHub = RepositorioGitHub(clienteGitHub, credenciales, proyectos)
         val puente = ServicioPuenteTerminal(contexto, servicio, preferencias, clienteGitHub, repoGitHub)
@@ -187,7 +187,7 @@ class TerminalProfesionalTest {
 
             val vm = TerminalViewModel(SavedStateHandle(mapOf("proyectoId" to idProyecto)), proyectos, servicio, preferencias, gestor)
             compose.setContent {
-                TemaRedactCode {
+                TemaRedact(oscuro = true, animaciones = false) {
                     PanelTerminalProfesional(vm)
                 }
             }

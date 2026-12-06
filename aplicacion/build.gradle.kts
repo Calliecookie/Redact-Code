@@ -6,32 +6,35 @@ plugins {
     alias(libs.plugins.hilt)
     alias(libs.plugins.room)
     alias(libs.plugins.chaquopy)
+    alias(libs.plugins.androidx.baselineprofile)
 }
+
+val abiPublicacion = providers.gradleProperty("abiPublicacion").orNull
+require(abiPublicacion == null || abiPublicacion in listOf("arm64-v8a", "x86_64")) { "abiPublicacion debe ser arm64-v8a o x86_64" }
 
 android {
     namespace = "pe.redactcode.aplicacion"
     compileSdk {
         version = release(37)
     }
+    ndkVersion = "28.2.13676358"
 
     defaultConfig {
         applicationId = "pe.redactcode.aplicacion"
         minSdk = 26
         targetSdk = 36
-        versionCode = 4
-        versionName = "2.5.1"
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        versionCode = 5
+        versionName = "3.0"
         ndk {
-            abiFilters += listOf("arm64-v8a", "x86_64")
+            abiFilters += abiPublicacion?.let { listOf(it) } ?: listOf("arm64-v8a", "x86_64")
         }
     }
 
     buildTypes {
-        debug {
-            isMinifyEnabled = false
-        }
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            signingConfig = signingConfigs.getByName("debug")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
@@ -53,9 +56,19 @@ android {
         }
     }
 
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+            version = "3.31.6"
+        }
+    }
+
     packaging {
+        jniLibs {
+            pickFirsts += "**/libtermux.so"
+        }
         resources {
-            excludes += setOf("/META-INF/{AL2.0,LGPL2.1}", "META-INF/versions/9/OSGI-INF/MANIFEST.MF")
+            excludes += setOf("META-INF/versions/9/OSGI-INF/MANIFEST.MF")
         }
     }
 }
@@ -88,15 +101,11 @@ dependencies {
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)
     implementation(libs.compose.ui.graphics)
-    implementation(libs.compose.ui.tooling.preview)
-    implementation(libs.compose.material3)
     implementation(libs.compose.material.icons)
     implementation(libs.compose.foundation)
-    debugImplementation(libs.compose.ui.tooling)
     debugImplementation(libs.compose.ui.test.manifest)
 
     implementation(libs.room.runtime)
-    implementation(libs.room.ktx)
     ksp(libs.room.compiler)
 
     implementation(libs.hilt.android)
@@ -107,6 +116,10 @@ dependencies {
 
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.anthropic.java)
+    implementation(libs.llamacpp.kotlin) {
+        exclude(group = "androidx.appcompat")
+        exclude(group = "com.google.android.material")
+    }
     implementation(libs.androidx.javascriptengine)
     implementation(libs.androidx.concurrent.futures)
 
@@ -114,14 +127,12 @@ dependencies {
     implementation(libs.sora.editor)
     implementation(libs.termux.emulador)
     implementation(libs.termux.vista)
+    implementation(libs.androidx.profileinstaller)
+    baselineProfile(project(":perfiles"))
 
     testImplementation(libs.junit)
-    testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.core)
-    testImplementation(libs.androidx.test.junit)
-    testImplementation(libs.room.testing)
-    testImplementation(libs.androidx.work.testing)
     testImplementation(platform(libs.compose.bom))
     testImplementation(libs.compose.ui.test.junit4)
 }

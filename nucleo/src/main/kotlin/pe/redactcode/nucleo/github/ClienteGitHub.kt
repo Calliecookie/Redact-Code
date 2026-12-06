@@ -86,24 +86,6 @@ data class CommitPublicado(val sha: String, @SerialName("html_url") val url: Str
 @Serializable
 data class RespuestaPublicacion(val content: EntradaContenido? = null, val commit: CommitPublicado)
 
-@Serializable
-data class PullRequestGitHub(
-    val number: Int,
-    val title: String,
-    val state: String,
-    val user: DuenoRepositorio,
-    @SerialName("html_url") val url: String
-)
-
-@Serializable
-data class ArchivoPullRequest(
-    val filename: String,
-    val status: String,
-    val additions: Int,
-    val deletions: Int,
-    val patch: String? = null
-)
-
 interface ApiGitHub {
     @GET("user")
     suspend fun usuario(): UsuarioGitHub
@@ -136,12 +118,6 @@ interface ApiGitHub {
         @Path(value = "ruta", encoded = true) ruta: String,
         @Body solicitud: SolicitudPublicacion
     ): RespuestaPublicacion
-
-    @GET("repos/{dueno}/{repositorio}/pulls")
-    suspend fun pullRequests(@Path("dueno") dueno: String, @Path("repositorio") repositorio: String, @Query("state") estado: String = "open"): List<PullRequestGitHub>
-
-    @GET("repos/{dueno}/{repositorio}/pulls/{numero}/files")
-    suspend fun archivosPullRequest(@Path("dueno") dueno: String, @Path("repositorio") repositorio: String, @Path("numero") numero: Int): List<ArchivoPullRequest>
 
     @GET("repos/{dueno}/{repositorio}")
     suspend fun repositorio(@Path("dueno") dueno: String, @Path("repositorio") repositorio: String): RepositorioGitHub
@@ -274,10 +250,6 @@ class ClienteGitHub(
     } catch (e: ErrorGitHub) {
         if (e.codigoHttp == 404) null else throw e
     }
-
-    suspend fun pullRequestsAbiertos(dueno: String, repositorio: String) = llamar { pullRequests(dueno, repositorio) }
-
-    suspend fun archivosDePullRequest(dueno: String, repositorio: String, numero: Int) = llamar { archivosPullRequest(dueno, repositorio, numero) }
 
     suspend fun repositorio(dueno: String, repositorio: String): RepositorioGitHub = llamar { repositorio(dueno, repositorio) }
 

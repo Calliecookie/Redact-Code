@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<lint>
+    <issue id="Aligned16KB">
+        <ignore regexp=".*terminal-emulator-0\.118\.1.*libtermux\.so" />
+    </issue>
+</lint>

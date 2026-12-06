@@ -9,7 +9,14 @@ enum class TipoSimbolo(val nombreVisible: String) {
 
 data class SimboloCodigo(val nombre: String, val tipo: TipoSimbolo, val linea: Int, val columna: Int, val profundidad: Int)
 
-object ExtractorSimbolos {
+interface AnalizadorEstructura {
+    fun extraer(lenguaje: Lenguaje, texto: String): List<SimboloCodigo>
+    fun palabraEn(texto: String, linea: Int, columna: Int): String?
+    fun definicion(lenguaje: Lenguaje, texto: String, nombre: String): SimboloCodigo?
+    fun referencias(texto: String, nombre: String): List<CoincidenciaTexto>
+}
+
+object ExtractorSimbolos : AnalizadorEstructura {
     private val pyClase = Regex("^(\\s*)class\\s+([A-Za-z_][A-Za-z0-9_]*)")
     private val pyFuncion = Regex("^(\\s*)(?:async\\s+)?def\\s+([A-Za-z_][A-Za-z0-9_]*)")
     private val pyVariable = Regex("^([A-Z_][A-Z0-9_]*)\\s*=")
@@ -19,7 +26,7 @@ object ExtractorSimbolos {
     private val jsMetodo = Regex("^(\\s+)(?:static\\s+)?(?:async\\s+)?(?:get\\s+|set\\s+)?([A-Za-z_$#][A-Za-z0-9_$]*)\\s*\\([^)]*\\)\\s*\\{")
     private val reservadas = setOf("if", "for", "while", "switch", "catch", "function", "return", "else")
 
-    fun extraer(lenguaje: Lenguaje, texto: String): List<SimboloCodigo> {
+    override fun extraer(lenguaje: Lenguaje, texto: String): List<SimboloCodigo> {
         val lineas = texto.split("\n")
         return when (lenguaje) {
             Lenguaje.PYTHON -> lineas.flatMapIndexed { i, l ->
@@ -69,7 +76,7 @@ object ExtractorSimbolos {
         }
     }
 
-    fun palabraEn(texto: String, linea: Int, columna: Int): String? {
+    override fun palabraEn(texto: String, linea: Int, columna: Int): String? {
         val l = texto.split("\n").getOrNull(linea - 1) ?: return null
         val c = (columna - 1).coerceIn(0, l.length)
         var a = c
@@ -79,9 +86,9 @@ object ExtractorSimbolos {
         return l.substring(a, b).takeIf { it.isNotEmpty() && !it.first().isDigit() }
     }
 
-    fun definicion(lenguaje: Lenguaje, texto: String, nombre: String): SimboloCodigo? =
+    override fun definicion(lenguaje: Lenguaje, texto: String, nombre: String): SimboloCodigo? =
         extraer(lenguaje, texto).firstOrNull { it.nombre == nombre }
 
-    fun referencias(texto: String, nombre: String): List<CoincidenciaTexto> =
+    override fun referencias(texto: String, nombre: String): List<CoincidenciaTexto> =
         BusquedaGlobal.buscarEnTexto(texto, BusquedaGlobal.patron(OpcionesBusqueda(nombre, distinguirMayusculas = true, palabraCompleta = true)))
 }

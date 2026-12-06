@@ -243,7 +243,12 @@ class LexerResaltado(private val lenguaje: Lenguaje) {
                     val inicioLinea = linea
                     val inicioColumna = columna
                     leerCadena('"')
-                    if (siguienteNoEspacio() == ':') colorearPalabra(inicioLinea, inicioColumna, IdColores.ATRIBUTO)
+                    if (siguienteNoEspacio() == ':') {
+                        while (tramos.isNotEmpty() && (tramos.last().linea > inicioLinea || (tramos.last().linea == inicioLinea && tramos.last().columna >= inicioColumna))) {
+                            tramos.removeAt(tramos.size - 1)
+                        }
+                        colorearPalabra(inicioLinea, inicioColumna, IdColores.ATRIBUTO)
+                    }
                 }
                 c == '"' || c == '\'' -> leerCadena(c)
                 c == '`' -> leerCadena('`', multilinea = true)

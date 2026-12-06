@@ -199,6 +199,7 @@ class InstaladorNpm(
     private val tamanoMaximoTarball: Long = 30L * 1024 * 1024
 ) {
     private val json = Json { ignoreUnknownKeys = true }
+    private val jsonEscritura = Json { prettyPrint = true }
     private val cliente = (clienteBase?.newBuilder() ?: OkHttpClient.Builder()).connectTimeout(15, TimeUnit.SECONDS).readTimeout(60, TimeUnit.SECONDS).build()
 
     companion object {
@@ -215,7 +216,7 @@ class InstaladorNpm(
         cliente.newCall(Request.Builder().url("${urlRegistro.trimEnd('/')}/$ruta").header("Accept", "application/vnd.npm.install-v1+json, application/json").build()).execute().use { r ->
             if (r.code == 404) throw ErrorNpm("No existe el paquete en el registro: $nombre")
             if (!r.isSuccessful) throw ErrorNpm("El registro respondió ${r.code}")
-            return json.parseToJsonElement(r.body?.string().orEmpty()).jsonObject
+            return json.parseToJsonElement(r.body.string()).jsonObject
         }
     }
 
@@ -285,7 +286,7 @@ class InstaladorNpm(
                 var total = 0L
                 cliente.newCall(Request.Builder().url(tarball).build()).execute().use { r ->
                     if (!r.isSuccessful) throw ErrorNpm("No se pudo descargar $nombre: ${r.code}")
-                    val cuerpo = r.body ?: throw ErrorNpm("Respuesta vacía")
+                    val cuerpo = r.body
                     temporal.outputStream().use { salida ->
                         cuerpo.byteStream().use { entrada ->
                             val buffer = ByteArray(16 * 1024)
@@ -335,7 +336,7 @@ class InstaladorNpm(
         File(proyecto, "package.json").takeIf { it.isFile }?.let { runCatching { json.parseToJsonElement(it.readText()).jsonObject }.getOrNull() } ?: buildJsonObject { put("name", proyecto.name.lowercase().replace(Regex("[^a-z0-9._\\-]"), "-").ifEmpty { "proyecto" }); put("version", "1.0.0") }
 
     private fun escribirPackageJson(proyecto: File, objeto: JsonObject) {
-        File(proyecto, "package.json").writeText(Json { prettyPrint = true }.encodeToString(JsonObject.serializer(), objeto) + "\n")
+        File(proyecto, "package.json").writeText(jsonEscritura.encodeToString(JsonObject.serializer(), objeto) + "\n")
     }
 
     private fun registrarEnPackageJson(proyecto: File, paquetes: List<Pair<String, String>>) {

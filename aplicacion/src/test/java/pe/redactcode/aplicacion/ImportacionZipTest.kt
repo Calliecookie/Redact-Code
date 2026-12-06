@@ -15,9 +15,9 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import pe.redactcode.aplicacion.datos.RepositorioProyectos
-import pe.redactcode.aplicacion.nucleo.archivos.ErrorArchivo
-import pe.redactcode.aplicacion.nucleo.archivos.GestorArchivos
-import pe.redactcode.aplicacion.nucleo.base_datos.BaseDatosRedactCode
+import pe.redactcode.aplicacion.base.archivos.ErrorArchivo
+import pe.redactcode.aplicacion.base.archivos.GestorArchivos
+import pe.redactcode.aplicacion.base.base_datos.BaseDatosRedactCode
 import java.io.ByteArrayOutputStream
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream

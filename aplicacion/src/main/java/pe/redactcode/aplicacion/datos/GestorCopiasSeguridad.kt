@@ -7,9 +7,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import pe.redactcode.aplicacion.nucleo.archivos.GestorArchivos
-import pe.redactcode.aplicacion.nucleo.base_datos.FragmentoDao
-import pe.redactcode.aplicacion.nucleo.base_datos.ProyectoDao
+import pe.redactcode.aplicacion.base.archivos.GestorArchivos
+import pe.redactcode.aplicacion.base.base_datos.FragmentoDao
+import pe.redactcode.aplicacion.base.base_datos.ProyectoDao
 import pe.redactcode.nucleo.modelo.Lenguaje
 import java.io.ByteArrayOutputStream
 import java.util.zip.ZipEntry

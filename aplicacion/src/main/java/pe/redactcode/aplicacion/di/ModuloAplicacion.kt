@@ -6,10 +6,10 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
-import pe.redactcode.aplicacion.nucleo.base_datos.BaseDatosRedactCode
-import pe.redactcode.aplicacion.nucleo.ejecucion.MotorJavaScriptCompuesto
-import pe.redactcode.aplicacion.nucleo.ejecucion.MotorJavaScriptSandbox
-import pe.redactcode.aplicacion.nucleo.seguridad.AlmacenCredenciales
+import pe.redactcode.aplicacion.base.base_datos.BaseDatosRedactCode
+import pe.redactcode.aplicacion.base.ejecucion.MotorJavaScriptCompuesto
+import pe.redactcode.aplicacion.base.ejecucion.MotorJavaScriptSandbox
+import pe.redactcode.aplicacion.base.seguridad.AlmacenCredenciales
 import pe.redactcode.nucleo.github.ClienteGitHub
 import pe.redactcode.nucleo.javascript.MotorRhino
 import pe.redactcode.nucleo.javascript.ServicioJavaScript
@@ -30,7 +30,6 @@ object ModuloAplicacion {
     @Provides fun actividadDao(bd: BaseDatosRedactCode) = bd.actividadDao()
     @Provides fun registroErrorDao(bd: BaseDatosRedactCode) = bd.registroErrorDao()
     @Provides fun perfilAprendizajeDao(bd: BaseDatosRedactCode) = bd.perfilAprendizajeDao()
-    @Provides fun preferenciaDao(bd: BaseDatosRedactCode) = bd.preferenciaDao()
 
     @Provides
     @Singleton

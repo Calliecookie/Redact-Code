@@ -129,14 +129,4 @@ object PosicionTexto {
         }
         return linea to (limite - inicioLinea + 1)
     }
-
-    fun haciaDesplazamiento(texto: String, linea: Int, columna: Int): Int {
-        var lineaActual = 1
-        var i = 0
-        while (i < texto.length && lineaActual < linea) {
-            if (texto[i] == '\n') lineaActual++
-            i++
-        }
-        return (i + columna - 1).coerceIn(0, texto.length)
-    }
 }

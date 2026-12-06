@@ -54,6 +54,7 @@ object LectorExtensiones {
     const val TAMANO_MAXIMO_PAQUETE = 20L * 1024 * 1024
     const val TAMANO_MAXIMO_ENTRADA = 2L * 1024 * 1024
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
+    private val jsonExportacion = Json { prettyPrint = true; encodeDefaults = true }
     private val patronId = Regex("^[a-z0-9][a-z0-9._-]{1,100}$")
 
     val clavesTema = mapOf(
@@ -297,5 +298,5 @@ object LectorExtensiones {
         return FragmentoExpandido(sb.toString().replace("\t", "    "), posicion)
     }
 
-    fun exportar(m: ManifiestoExtension): String = Json { prettyPrint = true; encodeDefaults = true }.encodeToString(ManifiestoExtension.serializer(), m)
+    fun exportar(m: ManifiestoExtension): String = jsonExportacion.encodeToString(ManifiestoExtension.serializer(), m)
 }

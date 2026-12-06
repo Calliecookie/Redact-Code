@@ -2,19 +2,20 @@ package pe.redactcode.aplicacion.datos
 
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
-import pe.redactcode.aplicacion.nucleo.archivos.GestorArchivos
-import pe.redactcode.aplicacion.nucleo.archivos.NodoArchivo
-import pe.redactcode.aplicacion.nucleo.base_datos.ArchivoDao
-import pe.redactcode.aplicacion.nucleo.base_datos.ArchivoEntidad
-import pe.redactcode.aplicacion.nucleo.base_datos.ProyectoDao
-import pe.redactcode.aplicacion.nucleo.base_datos.ProyectoEntidad
-import pe.redactcode.aplicacion.nucleo.preferencias.OrdenArchivos
+import pe.redactcode.aplicacion.base.archivos.GestorArchivos
+import pe.redactcode.aplicacion.base.archivos.NodoArchivo
+import pe.redactcode.aplicacion.base.base_datos.ArchivoDao
+import pe.redactcode.aplicacion.base.base_datos.ArchivoEntidad
+import pe.redactcode.aplicacion.base.base_datos.ProyectoDao
+import pe.redactcode.aplicacion.base.base_datos.ProyectoEntidad
+import pe.redactcode.aplicacion.base.preferencias.OrdenArchivos
 import pe.redactcode.nucleo.github.ExtractorZip
 import pe.redactcode.nucleo.modelo.Lenguaje
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
-import pe.redactcode.aplicacion.nucleo.archivos.ErrorArchivo
+import pe.redactcode.aplicacion.base.archivos.ErrorArchivo
+import pe.redactcode.aplicacion.datos.asistente.local.AlmacenConversaciones
 import java.io.File
 import pe.redactcode.nucleo.proyectos.ProyectoGuiado
 import javax.inject.Inject
@@ -53,8 +54,21 @@ data class ResumenImportacion(val archivos: Int, val omitidos: List<String>)
 class RepositorioProyectos @Inject constructor(
     private val proyectoDao: ProyectoDao,
     private val archivoDao: ArchivoDao,
-    val archivos: GestorArchivos
+    val archivos: GestorArchivos,
+    private val conversaciones: AlmacenConversaciones
 ) {
+    constructor(
+        proyectoDao: ProyectoDao,
+        archivoDao: ArchivoDao,
+        archivos: GestorArchivos
+    ) : this(
+        proyectoDao = proyectoDao,
+        archivoDao = archivoDao,
+        archivos = archivos,
+        conversaciones = AlmacenConversaciones.paraPruebas(
+            File(File(archivos.raiz.parentFile, "redact-ai"), "conversaciones")
+        )
+    )
     val proyectos: Flow<List<ProyectoEntidad>> = proyectoDao.observarTodos()
 
     fun observar(id: Long) = proyectoDao.observar(id)
@@ -165,6 +179,14 @@ class RepositorioProyectos @Inject constructor(
 
     suspend fun eliminarProyecto(proyecto: ProyectoEntidad) {
         archivos.eliminarProyecto(proyecto.carpeta)
+        withContext(Dispatchers.IO) {
+            conversaciones.borrar(proyecto.id)
+            val base = archivos.raiz.parentFile
+            if (base != null) {
+                File(base, "entornos/${proyecto.id}").deleteRecursively()
+                File(base, "terminal/puente/${proyecto.id}").deleteRecursively()
+            }
+        }
         proyectoDao.eliminar(proyecto)
     }
 

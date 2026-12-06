@@ -22,7 +22,7 @@ import dagger.assisted.AssistedInject
 import pe.redactcode.aplicacion.ActividadPrincipal
 import pe.redactcode.aplicacion.R
 import pe.redactcode.aplicacion.datos.RepositorioFragmentos
-import pe.redactcode.aplicacion.nucleo.preferencias.RepositorioPreferencias
+import pe.redactcode.aplicacion.base.preferencias.RepositorioPreferencias
 import java.time.Duration
 import java.time.LocalDateTime
 import java.util.concurrent.TimeUnit

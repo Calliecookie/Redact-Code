@@ -2,22 +2,24 @@ package pe.redactcode.aplicacion
 
 import android.app.Application
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import pe.redactcode.aplicacion.funcionalidades.editor.EstadoPestana
 import pe.redactcode.aplicacion.funcionalidades.editor.IdColores
 import pe.redactcode.aplicacion.funcionalidades.editor.LexerResaltado
 import pe.redactcode.aplicacion.funcionalidades.editor.Pestana
-import pe.redactcode.aplicacion.funcionalidades.problemas.PanelProblemas
-import pe.redactcode.aplicacion.nucleo.diseno.TemaRedactCode
+import pe.redactcode.aplicacion.funcionalidades.espacio.inferior.PanelProblemas
+import pe.redactcode.aplicacion.base.diseno.TemaRedact
 import pe.redactcode.nucleo.mentor.CorrectorAutomatico
 import pe.redactcode.nucleo.modelo.Lenguaje
 import pe.redactcode.nucleo.validacion.ValidadorJson
@@ -76,12 +78,60 @@ class EditorYUiTest {
         println("RENDIMIENTO resaltado 2000 lineas Python: ${(System.nanoTime() - inicio) / 1_000_000} ms")
     }
 
+    private fun comprobarOrdenEstricto(lenguaje: Lenguaje, codigo: String) {
+        val tramos = LexerResaltado(lenguaje).analizar(codigo)
+        tramos.zipWithNext().forEach { (a, b) ->
+            assertTrue("$lenguaje desordenado en $a -> $b para: $codigo", a.linea < b.linea || (a.linea == b.linea && a.columna < b.columna))
+        }
+    }
+
+    @Test
+    fun jsonConClavesDevuelveTramosOrdenadosYColoreados() {
+        val json = "{\n  \"a\": \"x\",\n  \"b\": {\"c\": [true, null]},\n  \"d\\\"e\": 1,\n  \"f\": \"sin cerrar"
+        comprobarOrdenEstricto(Lenguaje.JSON, json)
+        comprobarOrdenEstricto(Lenguaje.JSON, "{\"a\": 1, \"b\": {\"c\": [true, null]}}")
+        val tramos = LexerResaltado(Lenguaje.JSON).analizar(json)
+        assertEquals(IdColores.ATRIBUTO, colorEn(tramos, 1, 2))
+        assertEquals(IdColores.ATRIBUTO, colorEn(tramos, 1, 4))
+        assertEquals(IdColores.NORMAL, colorEn(tramos, 1, 6))
+        assertEquals(IdColores.CADENA, colorEn(tramos, 1, 7))
+        assertEquals(IdColores.CADENA, colorEn(tramos, 1, 9))
+        assertEquals(IdColores.ATRIBUTO, colorEn(tramos, 2, 2))
+        assertEquals(IdColores.ATRIBUTO, colorEn(tramos, 2, 8))
+        assertEquals(IdColores.PALABRA_CLAVE, colorEn(tramos, 2, 14))
+        assertEquals(IdColores.ATRIBUTO, colorEn(tramos, 3, 2))
+        assertEquals(IdColores.ATRIBUTO, colorEn(tramos, 3, 6))
+        assertEquals(IdColores.CADENA, colorEn(tramos, 4, 7))
+        assertEquals(IdColores.CADENA, colorEn(tramos, 4, 15))
+    }
+
+    @Test
+    fun todosLosLenguajesDevuelvenTramosEnOrdenEstricto() {
+        val ejemplos = listOf(
+            "def saludar(nombre):\n    # comentario\n    return f\"Hola {nombre}\" + 42",
+            "/* bloque\n   largo */\nconst x = `a\nb`;",
+            "<a href=\"x\">texto</a>",
+            "body {\n  color: #fff;\n}",
+            "{\"a\": [-1, -2.5e3]}",
+            "{\"a\": 1, \"b\": {\"c\": [true, null]}}",
+            "\"sin cerrar", "/* sin cerrar", "<div class=\"x", "a { color: ", "'''triple",
+            "x { color: #fff; margin: -2px }", "[-1, -2.5]", "#", "-", "@", "&"
+        )
+        ejemplos.forEach { codigo -> Lenguaje.entries.forEach { l -> comprobarOrdenEstricto(l, codigo) } }
+    }
+
     @Test
     fun pestanaDetectaModificacion() {
-        val p = Pestana("src/main.py", "a", "a")
+        val p = Pestana("src/main.py", "a")
+        val estado = EstadoPestana("src/main.py", "a")
         assertEquals(Lenguaje.PYTHON, p.lenguaje)
         assertEquals("main.py", p.nombre)
-        assertTrue(p.copy(textoActual = "b").modificada)
+        assertFalse(estado.modificada.value)
+        assertTrue(estado.esTextoDistinto("b"))
+        estado.actualizarModificada(estado.esTextoDistinto("b"))
+        assertTrue(estado.modificada.value)
+        estado.actualizarGuardado("b")
+        assertFalse(estado.modificada.value)
     }
 
     @Test
@@ -90,7 +140,7 @@ class EditorYUiTest {
         val diagnosticos = ValidadorJson().validarSincrono(codigo).diagnosticos
         var aplicada = false
         compose.setContent {
-            TemaRedactCode {
+            TemaRedact(oscuro = true, animaciones = false) {
                 PanelProblemas(
                     diagnosticos, "Analizador JSON", 1,
                     propuestaPara = { CorrectorAutomatico.proponer(it, codigo) },
@@ -106,7 +156,7 @@ class EditorYUiTest {
 
     @Test
     fun panelDeProblemasVacio() {
-        compose.setContent { TemaRedactCode { PanelProblemas(emptyList(), "CPython", 3, { null }, {}, {}, {}) } }
+        compose.setContent { TemaRedact(oscuro = true, animaciones = false) { PanelProblemas(emptyList(), "CPython", 3, { null }, {}, {}, {}) } }
         compose.onNodeWithText("Sin problemas").assertIsDisplayed()
     }
 }

@@ -1,11 +1,13 @@
 package pe.redactcode.aplicacion.funcionalidades.depuracion
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -13,38 +15,73 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import androidx.compose.material.icons.automirrored.rounded.Redo
+import androidx.compose.material.icons.rounded.ArrowDownward
+import androidx.compose.material.icons.rounded.ArrowUpward
+import androidx.compose.material.icons.rounded.BugReport
+import androidx.compose.material.icons.rounded.CleaningServices
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.FastForward
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import kotlinx.coroutines.launch
-import pe.redactcode.aplicacion.funcionalidades.espacio.EntradaComando
-import pe.redactcode.aplicacion.nucleo.diseno.ChipAccion
-import pe.redactcode.aplicacion.nucleo.diseno.FuenteMonoJetBrains
-import pe.redactcode.aplicacion.nucleo.diseno.LocalTokens
+import pe.redactcode.aplicacion.base.diseno.Redact
+import pe.redactcode.aplicacion.base.diseno.componentes.BotonIcono
+import pe.redactcode.aplicacion.base.diseno.componentes.Celda
+import pe.redactcode.aplicacion.base.diseno.componentes.Etiqueta
+import pe.redactcode.aplicacion.base.diseno.componentes.GrupoLista
+import pe.redactcode.aplicacion.funcionalidades.espacio.inferior.EntradaComando
 import pe.redactcode.nucleo.depuracion.EstadoDepuracion
 import pe.redactcode.nucleo.depuracion.FaseSesion
 import pe.redactcode.nucleo.modelo.Lenguaje
+
+private object DepuracionConstantes {
+    val anchoDegradado = 24.dp
+    val tamanoPuntoEstado = 8.dp
+}
+
+private fun Modifier.degradadoDesplazamiento(scroll: ScrollState, fondo: Color): Modifier = drawWithContent {
+    drawContent()
+    val ancho = minOf(DepuracionConstantes.anchoDegradado.toPx(), size.width / 3f)
+    if (scroll.canScrollBackward && ancho > 0f) {
+        drawRect(
+            brush = Brush.horizontalGradient(listOf(fondo, Color.Transparent), 0f, ancho),
+            topLeft = Offset.Zero,
+            size = Size(ancho, size.height)
+        )
+    }
+    if (scroll.canScrollForward && ancho > 0f) {
+        drawRect(
+            brush = Brush.horizontalGradient(listOf(Color.Transparent, fondo), size.width - ancho, size.width),
+            topLeft = Offset(size.width - ancho, 0f),
+            size = Size(ancho, size.height)
+        )
+    }
+}
 
 @Composable
 fun PanelDepuracion(
@@ -59,95 +96,274 @@ fun PanelDepuracion(
     val estado by vm.estado.collectAsStateWithLifecycle()
     val puntos by vm.puntos.collectAsStateWithLifecycle()
     val archivoSesion by vm.archivo.collectAsStateWithLifecycle()
-    val t = LocalTokens.current
+    LaunchedEffect(estado.lineaActual, rutaActiva) {
+        if (rutaActiva != null && rutaActiva == archivoSesion) estado.lineaActual?.let(alIrALinea)
+    }
+    PanelDepuracionContenido(
+        estado = estado,
+        puntos = puntos,
+        archivoSesion = archivoSesion,
+        rutaActiva = rutaActiva,
+        lenguajeActivo = lenguajeActivo,
+        alIniciar = { depurar -> vm.iniciar(rutaActiva.orEmpty(), Lenguaje.PYTHON, textoActivo(), depurar) },
+        alComando = vm::comando,
+        alDetener = vm::detener,
+        alLimpiar = vm::limpiar,
+        alAlternarPunto = vm::alternarPunto,
+        alIrALinea = alIrALinea,
+        alEnviarEntrada = vm::enviarEntrada,
+        alEvaluar = vm::evaluar,
+        lineaCursor = lineaCursor,
+        modifier = modifier
+    )
+}
+
+@Composable
+internal fun PanelDepuracionContenido(
+    estado: EstadoDepuracion,
+    puntos: Map<String, List<Int>>,
+    archivoSesion: String?,
+    rutaActiva: String?,
+    lenguajeActivo: Lenguaje?,
+    alIniciar: (Boolean) -> Unit,
+    alComando: (String) -> Unit,
+    alDetener: () -> Unit,
+    alLimpiar: () -> Unit,
+    alAlternarPunto: (String, Int) -> Unit,
+    alIrALinea: (Int) -> Unit,
+    alEnviarEntrada: (String) -> Unit,
+    alEvaluar: (String) -> Unit,
+    lineaCursor: () -> Int,
+    modifier: Modifier = Modifier
+) {
+    val colores = Redact.colores
+    val espacio = Redact.espacio
+    val tipos = Redact.tipos
     val enSesion = estado.fase != FaseSesion.INACTIVA && estado.fase != FaseSesion.TERMINADA
     val pausada = estado.fase == FaseSesion.PAUSADA
+    val puedeIniciar = !enSesion && rutaActiva != null && lenguajeActivo == Lenguaje.PYTHON
     val scrollBotones = rememberScrollState()
-    val alcance = rememberCoroutineScope()
-    LaunchedEffect(estado.lineaActual, rutaActiva) { if (rutaActiva != null && rutaActiva == archivoSesion) estado.lineaActual?.let(alIrALinea) }
+    val scrollPuntos = rememberScrollState()
 
-    Column(modifier.fillMaxSize().background(t.panelInferior)) {
-        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (scrollBotones.canScrollBackward) {
-                Box(
-                    Modifier
-                        .height(40.dp)
-                        .clickable { alcance.launch { scrollBotones.animateScrollTo((scrollBotones.value - 240).coerceAtLeast(0)) } }
-                        .padding(horizontal = 4.dp)
-                        .semantics { contentDescription = "Botones anteriores del depurador"; role = Role.Button },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, null, tint = t.acento, modifier = Modifier.size(20.dp))
+    Column(modifier.fillMaxSize().background(colores.celda)) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .degradadoDesplazamiento(scrollBotones, colores.celda)
+                .horizontalScroll(scrollBotones)
+                .padding(horizontal = espacio.ocho, vertical = espacio.cuatro),
+            horizontalArrangement = Arrangement.spacedBy(espacio.cuatro),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            BotonIcono(Icons.Rounded.PlayArrow, "Ejecutar", { alIniciar(false) }, habilitado = puedeIniciar)
+            BotonIcono(Icons.Rounded.BugReport, "Depurar", { alIniciar(true) }, habilitado = puedeIniciar)
+            BotonIcono(Icons.Rounded.FastForward, "Continuar", { alComando("continuar") }, habilitado = pausada)
+            BotonIcono(Icons.AutoMirrored.Rounded.Redo, "Paso", { alComando("paso") }, habilitado = pausada)
+            BotonIcono(Icons.Rounded.ArrowDownward, "Entrar", { alComando("entrar") }, habilitado = pausada)
+            BotonIcono(Icons.Rounded.ArrowUpward, "Salir", { alComando("salir") }, habilitado = pausada)
+            BotonIcono(Icons.Rounded.Stop, "Detener", alDetener, habilitado = enSesion)
+            BotonIcono(Icons.Rounded.CleaningServices, "Limpiar", alLimpiar, habilitado = !enSesion)
+        }
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .degradadoDesplazamiento(scrollPuntos, colores.celda)
+                .horizontalScroll(scrollPuntos)
+                .padding(horizontal = espacio.doce, vertical = espacio.cuatro),
+            horizontalArrangement = Arrangement.spacedBy(espacio.ocho),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Etiqueta(
+                texto = "Punto en la línea del cursor",
+                habilitado = rutaActiva != null,
+                alPulsar = { rutaActiva?.let { alAlternarPunto(it, lineaCursor()) } }
+            )
+            rutaActiva?.let { ruta ->
+                puntos[ruta].orEmpty().forEach { l ->
+                    Etiqueta(
+                        texto = "Punto $l",
+                        activa = true,
+                        icono = Icons.Rounded.Close,
+                        modifier = Modifier.semantics { contentDescription = "Quitar punto $l" },
+                        alPulsar = { alAlternarPunto(ruta, l) }
+                    )
                 }
             }
-            Row(Modifier.weight(1f).horizontalScroll(scrollBotones).padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                val puedeIniciar = !enSesion && rutaActiva != null && lenguajeActivo == Lenguaje.PYTHON
-                ChipAccion("Ejecutar", { vm.iniciar(rutaActiva.orEmpty(), Lenguaje.PYTHON, textoActivo(), false) }, habilitado = puedeIniciar)
-                ChipAccion("Depurar", { vm.iniciar(rutaActiva.orEmpty(), Lenguaje.PYTHON, textoActivo(), true) }, habilitado = puedeIniciar)
-                ChipAccion("Continuar", { vm.comando("continuar") }, habilitado = pausada)
-                ChipAccion("Paso", { vm.comando("paso") }, habilitado = pausada)
-                ChipAccion("Entrar", { vm.comando("entrar") }, habilitado = pausada)
-                ChipAccion("Salir", { vm.comando("salir") }, habilitado = pausada)
-                ChipAccion("Detener", { vm.detener() }, habilitado = enSesion, color = t.error)
-                ChipAccion("Limpiar", { vm.limpiar() }, habilitado = !enSesion)
+        }
+        Box(Modifier.fillMaxWidth().height(1.dp).background(colores.separador))
+        Column(
+            Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .background(colores.fondo)
+                .verticalScroll(rememberScrollState())
+                .padding(vertical = espacio.doce),
+            verticalArrangement = Arrangement.spacedBy(espacio.doce)
+        ) {
+            if (lenguajeActivo != null && lenguajeActivo != Lenguaje.PYTHON && !enSesion) {
+                BasicText(
+                    "La ejecución interactiva y la depuración solo funcionan con Python.",
+                    style = tipos.nota.copy(color = colores.textoSecundario),
+                    modifier = Modifier.padding(horizontal = espacio.margenPantalla)
+                )
+            } else if (estado.fase == FaseSesion.INACTIVA && estado.salida.isEmpty()) {
+                BasicText(
+                    "Pulsa Ejecutar o Depurar para iniciar una sesión interactiva de Python.",
+                    style = tipos.subtitulo.copy(color = colores.textoSecundario),
+                    modifier = Modifier.padding(horizontal = espacio.margenPantalla)
+                )
             }
-            if (scrollBotones.canScrollForward) {
-                Box(
+            estado.lineaActual?.let { linea ->
+                FlowRow(
                     Modifier
-                        .height(40.dp)
-                        .clickable { alcance.launch { scrollBotones.animateScrollTo((scrollBotones.value + 240).coerceAtMost(scrollBotones.maxValue)) } }
-                        .padding(horizontal = 4.dp)
-                        .semantics { contentDescription = "Más botones del depurador"; role = Role.Button },
-                    contentAlignment = Alignment.Center
+                        .fillMaxWidth()
+                        .padding(horizontal = espacio.margenPantalla),
+                    horizontalArrangement = Arrangement.spacedBy(espacio.ocho),
+                    verticalArrangement = Arrangement.spacedBy(espacio.cuatro)
                 ) {
-                    Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, tint = t.acento, modifier = Modifier.size(20.dp))
+                    Box(
+                        Modifier
+                            .align(Alignment.CenterVertically)
+                            .size(DepuracionConstantes.tamanoPuntoEstado)
+                            .background(colores.aviso, CircleShape)
+                    )
+                    BasicText(
+                        "Pausado en ${archivoSesion ?: ""} línea $linea",
+                        style = tipos.subtitulo.copy(color = colores.aviso, fontWeight = FontWeight.SemiBold),
+                        modifier = Modifier.align(Alignment.CenterVertically)
+                    )
                 }
             }
-        }
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            ChipAccion("Punto en la línea del cursor", { rutaActiva?.let { vm.alternarPunto(it, lineaCursor()) } }, habilitado = rutaActiva != null)
-            rutaActiva?.let { ruta -> puntos[ruta].orEmpty().forEach { l -> ChipAccion("Quitar punto $l", { vm.alternarPunto(ruta, l) }, activo = true) } }
-        }
-        if (lenguajeActivo != null && lenguajeActivo != Lenguaje.PYTHON && !enSesion) {
-            Text("La ejecución interactiva y la depuración solo funcionan con Python.", style = MaterialTheme.typography.labelSmall, color = t.textoTenue, modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp))
-        }
-        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            estado.lineaActual?.let { Text("Pausado en ${archivoSesion ?: ""} línea $it", style = MaterialTheme.typography.labelLarge, color = t.advertencia) }
             if (estado.salida.isNotEmpty()) {
+                val formaSalida = Redact.formas.campo
                 SelectionContainer {
-                    Text(salidaAnotada(estado, t.texto, t.error), style = MaterialTheme.typography.bodySmall.copy(fontFamily = FuenteMonoJetBrains))
+                    BasicText(
+                        salidaAnotada(estado, colores.texto, colores.error),
+                        style = tipos.codigo.copy(color = colores.texto),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = espacio.margenPantalla)
+                            .clip(formaSalida)
+                            .background(colores.celda, formaSalida)
+                            .border(1.dp, colores.separador, formaSalida)
+                            .padding(espacio.doce)
+                    )
                 }
             }
             if (estado.fase == FaseSesion.TERMINADA) {
                 val ok = estado.estadoFinal == "EXITO"
-                Text(
-                    (if (ok) "Terminó correctamente" else "${estado.estadoFinal ?: "Terminó"}: ${estado.mensajeFinal.orEmpty()}") + (estado.lineaError?.let { " (línea $it)" } ?: "") + " · ${estado.duracionMs} ms",
-                    style = MaterialTheme.typography.labelMedium, color = if (ok) t.exito else t.error
-                )
+                val colorFinal = if (ok) colores.exito else colores.error
+                val textoFinal = (if (ok) "Terminó correctamente" else "${estado.estadoFinal ?: "Terminó"}: ${estado.mensajeFinal.orEmpty()}") +
+                    (estado.lineaError?.let { " (línea $it)" } ?: "")
+                FlowRow(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = espacio.margenPantalla),
+                    horizontalArrangement = Arrangement.spacedBy(espacio.ocho),
+                    verticalArrangement = Arrangement.spacedBy(espacio.cuatro)
+                ) {
+                    Box(
+                        Modifier
+                            .align(Alignment.CenterVertically)
+                            .size(DepuracionConstantes.tamanoPuntoEstado)
+                            .background(colorFinal, CircleShape)
+                    )
+                    BasicText(
+                        textoFinal,
+                        style = tipos.subtitulo.copy(color = colorFinal, fontWeight = FontWeight.SemiBold),
+                        modifier = Modifier.align(Alignment.CenterVertically)
+                    )
+                    BasicText(
+                        "· ${estado.duracionMs} ms",
+                        style = tipos.nota.copy(color = colores.textoSecundario),
+                        modifier = Modifier.align(Alignment.CenterVertically)
+                    )
+                }
             }
             if (pausada) {
-                Text("Pila de llamadas", style = MaterialTheme.typography.labelLarge)
-                estado.pila.forEach { m -> Text("${m.funcion} · línea ${m.linea}", style = MaterialTheme.typography.bodySmall.copy(fontFamily = FuenteMonoJetBrains), color = t.textoSecundario) }
-                Text("Variables", style = MaterialTheme.typography.labelLarge)
-                if (estado.variables.isEmpty()) Text("Sin variables en este ámbito", style = MaterialTheme.typography.labelSmall, color = t.textoTenue)
-                estado.variables.forEach { v -> Text("${v.nombre}: ${v.tipo} = ${v.valor}", style = MaterialTheme.typography.bodySmall.copy(fontFamily = FuenteMonoJetBrains)) }
-                estado.evaluaciones.forEach { e -> Text("> ${e.expresion}\n${e.resultado}", style = MaterialTheme.typography.bodySmall.copy(fontFamily = FuenteMonoJetBrains), color = if (e.error) t.error else t.texto) }
+                GrupoLista(encabezado = "Pila de llamadas") {
+                    if (estado.pila.isEmpty()) {
+                        Celda("Sin marcos de pila", separador = false)
+                    } else {
+                        estado.pila.forEachIndexed { indice, m ->
+                            Celda(
+                                titulo = m.funcion,
+                                valor = "línea ${m.linea}",
+                                separador = indice < estado.pila.lastIndex,
+                                alPulsar = { alIrALinea(m.linea) }
+                            )
+                        }
+                    }
+                }
+                GrupoLista(encabezado = "Variables") {
+                    if (estado.variables.isEmpty()) {
+                        Celda("Sin variables en este ámbito", separador = false)
+                    } else {
+                        estado.variables.forEachIndexed { indice, v ->
+                            Celda(
+                                titulo = v.nombre,
+                                subtitulo = v.tipo,
+                                valor = v.valor,
+                                separador = indice < estado.variables.lastIndex
+                            )
+                        }
+                    }
+                }
+                if (estado.evaluaciones.isNotEmpty()) {
+                    GrupoLista(encabezado = "Evaluaciones") {
+                        estado.evaluaciones.forEachIndexed { indice, e ->
+                            SelectionContainer {
+                                Column(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = espacio.dieciseis, vertical = espacio.doce),
+                                    verticalArrangement = Arrangement.spacedBy(espacio.cuatro)
+                                ) {
+                                    BasicText("> ${e.expresion}", style = tipos.codigo.copy(color = colores.acento))
+                                    BasicText(
+                                        e.resultado,
+                                        style = tipos.codigo.copy(color = if (e.error) colores.error else colores.texto)
+                                    )
+                                }
+                            }
+                            if (indice < estado.evaluaciones.lastIndex) {
+                                Box(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .padding(start = espacio.dieciseis)
+                                        .height(1.dp)
+                                        .background(colores.separador)
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
-        if (estado.fase == FaseSesion.EJECUTANDO || estado.fase == FaseSesion.ESPERANDO_ENTRADA) {
+        if (estado.fase == FaseSesion.ESPERANDO_ENTRADA) {
+            Box(Modifier.fillMaxWidth().height(1.dp).background(colores.separador))
             EntradaComando(
-                "input>",
-                estado.fase == FaseSesion.ESPERANDO_ENTRADA,
-                13,
-                vm::enviarEntrada,
-                "Entrada del programa",
+                prefijo = "input>",
+                habilitado = true,
+                tamano = 13,
+                alEnviar = alEnviarEntrada,
+                descripcion = "Entrada del programa",
                 solicitarFocoAlHabilitar = true
             )
         }
-        if (pausada) EntradaComando("eval>", true, 13, vm::evaluar, "Evaluar expresión")
+        if (pausada) {
+            Box(Modifier.fillMaxWidth().height(1.dp).background(colores.separador))
+            EntradaComando(
+                prefijo = "eval>",
+                habilitado = true,
+                tamano = 13,
+                alEnviar = alEvaluar,
+                descripcion = "Evaluar expresión"
+            )
+        }
     }
 }
 
-private fun salidaAnotada(e: EstadoDepuracion, normal: androidx.compose.ui.graphics.Color, error: androidx.compose.ui.graphics.Color): AnnotatedString = buildAnnotatedString {
+private fun salidaAnotada(e: EstadoDepuracion, normal: Color, error: Color): AnnotatedString = buildAnnotatedString {
     e.salida.forEach { s -> withStyle(SpanStyle(color = if (s.error) error else normal)) { append(s.texto) } }
 }

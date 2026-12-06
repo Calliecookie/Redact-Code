@@ -26,6 +26,5 @@ dependencies {
     api(libs.okhttp)
 
     testImplementation(libs.junit)
-    testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.okhttp.mockwebserver)
 }

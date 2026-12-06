@@ -1,0 +1,5 @@
+termux.c
+Origen: https://github.com/termux/termux-app
+Ruta en el repositorio: terminal-emulator/src/main/jni/termux.c
+Etiqueta: v0.118.1
+Licencia: Apache-2.0 (véase LICENSE en esta carpeta).

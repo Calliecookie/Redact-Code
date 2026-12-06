@@ -32,7 +32,12 @@ class AnalizadorResaltado(private val lenguaje: Lenguaje) : SimpleAnalyzeManager
         val tramos = LexerResaltado(lenguaje).analizar(texto) { delegado.isCancelled }
         var ultimaLinea = 0
         tramos.forEach { t ->
-            constructor.addIfNeeded(t.linea, t.columna, TextStyle.makeStyle(t.color))
+            val estilo = if (t.color == IdColores.COMENTARIO) {
+                TextStyle.makeStyle(t.color, 0, false, true, false)
+            } else {
+                TextStyle.makeStyle(t.color)
+            }
+            constructor.addIfNeeded(t.linea, t.columna, estilo)
             ultimaLinea = t.linea
         }
         val lineas = texto.count { it == '\n' }

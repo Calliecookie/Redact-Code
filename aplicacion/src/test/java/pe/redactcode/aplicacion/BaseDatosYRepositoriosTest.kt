@@ -19,7 +19,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import pe.redactcode.aplicacion.datos.PlantillaProyecto
-import pe.redactcode.aplicacion.datos.ProveedorAnthropic
 import pe.redactcode.aplicacion.datos.RepositorioActividad
 import pe.redactcode.aplicacion.datos.RepositorioAprendizaje
 import pe.redactcode.aplicacion.datos.RepositorioFragmentos
@@ -27,23 +26,28 @@ import pe.redactcode.aplicacion.datos.RepositorioPerfil
 import pe.redactcode.aplicacion.datos.RepositorioProyectos
 import pe.redactcode.aplicacion.datos.RepositorioRetos
 import pe.redactcode.aplicacion.datos.ServicioCodigo
+import pe.redactcode.aplicacion.datos.asistente.ProveedorAsistenteAnthropic
+import pe.redactcode.aplicacion.datos.asistente.local.AlmacenConversaciones
+import pe.redactcode.aplicacion.datos.asistente.local.ConversacionLocalGuardada
 import pe.redactcode.aplicacion.datos.comoDia
-import pe.redactcode.aplicacion.nucleo.archivos.ErrorArchivo
-import pe.redactcode.aplicacion.nucleo.archivos.GestorArchivos
-import pe.redactcode.aplicacion.nucleo.base_datos.BaseDatosRedactCode
-import pe.redactcode.aplicacion.nucleo.base_datos.ProyectoEntidad
-import pe.redactcode.aplicacion.nucleo.ejecucion.MotorJavaScriptCompuesto
-import pe.redactcode.aplicacion.nucleo.ejecucion.MotorJavaScriptSandbox
-import pe.redactcode.aplicacion.nucleo.ejecucion.PuentePython
-import pe.redactcode.aplicacion.nucleo.preferencias.OrdenArchivos
-import pe.redactcode.aplicacion.nucleo.preferencias.RepositorioPreferencias
-import pe.redactcode.aplicacion.nucleo.seguridad.AlmacenCredenciales
-import pe.redactcode.aplicacion.nucleo.seguridad.CifradorKeystore
+import pe.redactcode.aplicacion.base.archivos.ErrorArchivo
+import pe.redactcode.aplicacion.base.archivos.GestorArchivos
+import pe.redactcode.aplicacion.base.base_datos.BaseDatosRedactCode
+import pe.redactcode.aplicacion.base.base_datos.ProyectoEntidad
+import pe.redactcode.aplicacion.base.ejecucion.MotorJavaScriptCompuesto
+import pe.redactcode.aplicacion.base.ejecucion.MotorJavaScriptSandbox
+import pe.redactcode.aplicacion.base.ejecucion.PuentePython
+import pe.redactcode.aplicacion.base.preferencias.OrdenArchivos
+import pe.redactcode.aplicacion.base.preferencias.RepositorioPreferencias
+import pe.redactcode.aplicacion.base.seguridad.AlmacenCredenciales
+import pe.redactcode.aplicacion.base.seguridad.CifradorKeystore
+import pe.redactcode.nucleo.agentes.MensajeAgente
 import pe.redactcode.nucleo.javascript.MotorRhino
 import pe.redactcode.nucleo.javascript.ServicioJavaScript
 import pe.redactcode.nucleo.modelo.Lenguaje
 import pe.redactcode.nucleo.modelo.NivelExperiencia
 import pe.redactcode.nucleo.proyectos.CatalogoProyectosGuiados
+import java.io.File
 import java.time.LocalDate
 
 @RunWith(RobolectricTestRunner::class)
@@ -75,7 +79,7 @@ class BaseDatosYRepositoriosTest {
         motor = MotorJavaScriptCompuesto(MotorJavaScriptSandbox(contexto), MotorRhino())
         val servicio = ServicioCodigo(
             PuentePython(contexto), ServicioJavaScript(motor, motor),
-            ProveedorAnthropic(AlmacenCredenciales(contexto, CifradorKeystore()), RepositorioPreferencias(contexto))
+            ProveedorAsistenteAnthropic(AlmacenCredenciales(contexto, CifradorKeystore()), RepositorioPreferencias(contexto))
         )
         retos = RepositorioRetos(bd.retoDao(), servicio, actividad, aprendizaje)
     }
@@ -124,6 +128,53 @@ class BaseDatosYRepositoriosTest {
     }
 
     @Test
+    fun eliminarProyectoLimpiaConversacionEntornoYPuente() = runBlocking {
+        val id = proyectos.crear("Limpieza", "", PlantillaProyecto.PYTHON)
+        val p = proyectos.obtener(id)!!
+        val almacenConversaciones = AlmacenConversaciones(contexto)
+        almacenConversaciones.guardar(
+            p.id,
+            ConversacionLocalGuardada(
+                mensajes = listOf(MensajeAgente(MensajeAgente.USUARIO, "hola"))
+            )
+        )
+        val archivoConversacion = File(contexto.filesDir, "redact-ai/conversaciones/${p.id}.json")
+        val carpetaEntorno = File(contexto.filesDir, "entornos/${p.id}")
+        val archivoEntorno = File(carpetaEntorno, "python/site-packages/demo.py").apply {
+            parentFile?.mkdirs()
+            writeText("x = 1")
+        }
+        val carpetaPuente = File(contexto.filesDir, "terminal/puente/${p.id}")
+        val archivoPuente = File(carpetaPuente, "solicitud.txt").apply {
+            parentFile?.mkdirs()
+            writeText("ping")
+        }
+
+        assertTrue(archivoConversacion.exists())
+        assertTrue(archivoEntorno.exists())
+        assertTrue(archivoPuente.exists())
+
+        proyectos.eliminarProyecto(p)
+
+        assertFalse(archivoConversacion.exists())
+        assertFalse(carpetaEntorno.exists())
+        assertFalse(carpetaPuente.exists())
+        assertTrue(almacenConversaciones.leer(p.id).mensajes.isEmpty())
+    }
+
+    @Test
+    fun guardarSobreArchivoExistenteReemplazaContenidoSinDejarTemporales() = runBlocking {
+        val id = proyectos.crear("GuardadoAtomico", "", PlantillaProyecto.PYTHON)
+        val p = proyectos.obtener(id)!!
+        archivos.guardar(p.carpeta, "main.py", "print('primero')\n")
+        archivos.guardar(p.carpeta, "main.py", "print('segundo')\nx = 42\n")
+
+        assertEquals("print('segundo')\nx = 42\n", archivos.leer(p.carpeta, "main.py"))
+        val listado = archivos.carpetaProyecto(p.carpeta).listFiles().orEmpty()
+        assertTrue(listado.none { it.name.endsWith(".tmp") })
+    }
+
+    @Test
     fun recientesYEliminacionEnCascada() = runBlocking {
         val p = proyectos.obtener(proyectos.crear("Recientes", "", PlantillaProyecto.PYTHON))!!
         proyectos.registrarApertura(p, "main.py")
@@ -165,7 +216,7 @@ class BaseDatosYRepositoriosTest {
     @Test
     fun actividadYRacha() = runBlocking {
         val hoy = LocalDate.now()
-        bd.actividadDao().guardar(pe.redactcode.aplicacion.nucleo.base_datos.ActividadDiariaEntidad(hoy.minusDays(1).comoDia(), segundosPractica = 600))
+        bd.actividadDao().guardar(pe.redactcode.aplicacion.base.base_datos.ActividadDiariaEntidad(hoy.minusDays(1).comoDia(), segundosPractica = 600))
         actividad.registrarTiempo(120)
         actividad.registrarGuardado()
         val resumen = actividad.resumen.first()

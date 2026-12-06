@@ -21,21 +21,21 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
-import pe.redactcode.aplicacion.datos.ProveedorAnthropic
 import pe.redactcode.aplicacion.datos.RepositorioPerfil
 import pe.redactcode.aplicacion.datos.RepositorioProyectos
 import pe.redactcode.aplicacion.datos.ServicioCodigo
+import pe.redactcode.aplicacion.datos.asistente.ProveedorAsistenteAnthropic
 import pe.redactcode.aplicacion.funcionalidades.depuracion.DepuradorViewModel
-import pe.redactcode.aplicacion.navegacion.AccesoViewModel
-import pe.redactcode.aplicacion.navegacion.EstadoAcceso
-import pe.redactcode.aplicacion.nucleo.archivos.GestorArchivos
-import pe.redactcode.aplicacion.nucleo.base_datos.BaseDatosRedactCode
-import pe.redactcode.aplicacion.nucleo.ejecucion.MotorJavaScriptCompuesto
-import pe.redactcode.aplicacion.nucleo.ejecucion.MotorJavaScriptSandbox
-import pe.redactcode.aplicacion.nucleo.ejecucion.PuentePython
-import pe.redactcode.aplicacion.nucleo.preferencias.RepositorioPreferencias
-import pe.redactcode.aplicacion.nucleo.seguridad.AlmacenCredenciales
-import pe.redactcode.aplicacion.nucleo.seguridad.CifradorKeystore
+import pe.redactcode.aplicacion.navegacion.acceso.AccesoViewModel
+import pe.redactcode.aplicacion.navegacion.acceso.EstadoAcceso
+import pe.redactcode.aplicacion.base.archivos.GestorArchivos
+import pe.redactcode.aplicacion.base.base_datos.BaseDatosRedactCode
+import pe.redactcode.aplicacion.base.ejecucion.MotorJavaScriptCompuesto
+import pe.redactcode.aplicacion.base.ejecucion.MotorJavaScriptSandbox
+import pe.redactcode.aplicacion.base.ejecucion.PuentePython
+import pe.redactcode.aplicacion.base.preferencias.RepositorioPreferencias
+import pe.redactcode.aplicacion.base.seguridad.AlmacenCredenciales
+import pe.redactcode.aplicacion.base.seguridad.CifradorKeystore
 import pe.redactcode.nucleo.depuracion.FaseSesion
 import pe.redactcode.nucleo.javascript.MotorRhino
 import pe.redactcode.nucleo.javascript.ServicioJavaScript
@@ -73,7 +73,7 @@ class ArranqueYAvisosTest {
     private fun crearDepurador(): DepuradorViewModel {
         val proyectos = RepositorioProyectos(bd.proyectoDao(), bd.archivoDao(), archivos)
         val credenciales = AlmacenCredenciales(contexto, CifradorKeystore())
-        val servicio = ServicioCodigo(PuentePython(contexto), ServicioJavaScript(motor, motor), ProveedorAnthropic(credenciales, preferencias))
+        val servicio = ServicioCodigo(PuentePython(contexto), ServicioJavaScript(motor, motor), ProveedorAsistenteAnthropic(credenciales, preferencias))
         return DepuradorViewModel(SavedStateHandle(mapOf("proyectoId" to 1L)), proyectos, servicio, preferencias)
     }
 
